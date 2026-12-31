@@ -266,6 +266,45 @@ impl InputBuffer {
         self.cursor = self.elements.len().saturating_sub(from_end);
     }
 
+    /// Consume the first `char_count` characters of the settled reading
+    /// (used after a partial commit). Settles pending romaji so elements
+    /// match reading characters 1-to-1, then places the caret at the end.
+    pub fn consume_settled_prefix(&mut self, char_count: usize, romaji: &RomajiConverter) {
+        self.settle_romaji(romaji);
+        let n = char_count.min(self.elements.len());
+        self.elements.drain(..n);
+        self.cursor = self.elements.len();
+    }
+
+    /// Keystrokes that produced `start..end` of the settled reading, without
+    /// mutating the buffer (so Escape still leaves pending romaji live).
+    pub fn keystrokes_for_settled_range(
+        &self,
+        romaji: &RomajiConverter,
+        start: usize,
+        end: usize,
+    ) -> String {
+        let mut settled_elems: Vec<Element> = Vec::with_capacity(self.elements.len());
+        let mut run = String::new();
+        for element in &self.elements {
+            match element {
+                Element::Romaji(ch) => run.push(*ch),
+                Element::Converted { ch, span } => {
+                    flush_run(&mut settled_elems, &mut run, romaji);
+                    settled_elems.push(Element::Converted {
+                        ch: *ch,
+                        span: Rc::clone(span),
+                    });
+                }
+            }
+        }
+        flush_run(&mut settled_elems, &mut run, romaji);
+        let len = settled_elems.len();
+        let s = start.min(len);
+        let e = end.min(len).max(s);
+        keystrokes_of_slice(&settled_elems[s..e])
+    }
+
     /// Move the caret to a display position (also its element index).
     pub fn set_cursor(&mut self, pos: usize) {
         self.cursor = pos.min(self.elements.len());
@@ -287,26 +326,7 @@ impl InputBuffer {
     /// A span whose characters still stand together gives its keys; the
     /// characters of a broken one give themselves (「きょ」 minus ょ → き).
     pub fn keystrokes(&self) -> String {
-        let mut out = String::new();
-        let mut rest = &self.elements[..];
-        while let Some(first) = rest.first() {
-            let Some(span) = first.span() else {
-                out.push(first.ch());
-                rest = &rest[1..];
-                continue;
-            };
-            let together = rest
-                .iter()
-                .take_while(|e| e.span().is_some_and(|s| Rc::ptr_eq(s, span)))
-                .count();
-            if together == span.text.chars().count() {
-                out.push_str(&span.keys);
-            } else {
-                out.extend(rest[..together].iter().map(Element::ch));
-            }
-            rest = &rest[together..];
-        }
-        out
+        keystrokes_of_slice(&self.elements)
     }
 
     pub fn char_count(&self) -> usize {
@@ -353,6 +373,29 @@ impl InputBuffer {
     pub fn reading_cursor(&self) -> usize {
         self.cursor - self.active_run().len()
     }
+}
+
+/// Extract the keystrokes that produced a slice of elements.
+fn keystrokes_of_slice(mut rest: &[Element]) -> String {
+    let mut out = String::new();
+    while let Some(first) = rest.first() {
+        let Some(span) = first.span() else {
+            out.push(first.ch());
+            rest = &rest[1..];
+            continue;
+        };
+        let together = rest
+            .iter()
+            .take_while(|e| e.span().is_some_and(|s| Rc::ptr_eq(s, span)))
+            .count();
+        if together == span.text.chars().count() {
+            out.push_str(&span.keys);
+        } else {
+            out.extend(rest[..together].iter().map(Element::ch));
+        }
+        rest = &rest[together..];
+    }
+    out
 }
 
 /// Settle one Romaji run into `out` and clear it.

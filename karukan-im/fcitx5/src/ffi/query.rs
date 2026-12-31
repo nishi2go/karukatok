@@ -34,6 +34,58 @@ pub extern "C" fn karukan_engine_get_preedit_caret(engine: *const KarukanEngine)
     engine.preedit.caret_bytes as c_uint
 }
 
+/// Get the number of styled preedit segments
+#[unsafe(no_mangle)]
+pub extern "C" fn karukan_engine_get_preedit_segment_count(engine: *const KarukanEngine) -> c_uint {
+    let engine = ffi_ref!(engine, 0);
+    engine.preedit.segments.len() as c_uint
+}
+
+/// Get the UTF-8 byte start offset of preedit segment `index`
+#[unsafe(no_mangle)]
+pub extern "C" fn karukan_engine_get_preedit_segment_start(
+    engine: *const KarukanEngine,
+    index: c_uint,
+) -> c_uint {
+    let engine = ffi_ref!(engine, 0);
+    engine
+        .preedit
+        .segments
+        .get(index as usize)
+        .map(|s| s.start_bytes)
+        .unwrap_or(0)
+}
+
+/// Get the UTF-8 byte end offset (exclusive) of preedit segment `index`
+#[unsafe(no_mangle)]
+pub extern "C" fn karukan_engine_get_preedit_segment_end(
+    engine: *const KarukanEngine,
+    index: c_uint,
+) -> c_uint {
+    let engine = ffi_ref!(engine, 0);
+    engine
+        .preedit
+        .segments
+        .get(index as usize)
+        .map(|s| s.end_bytes)
+        .unwrap_or(0)
+}
+
+/// Get the attribute type (KARUKAN_ATTR_*) of preedit segment `index`
+#[unsafe(no_mangle)]
+pub extern "C" fn karukan_engine_get_preedit_segment_attr(
+    engine: *const KarukanEngine,
+    index: c_uint,
+) -> c_uint {
+    let engine = ffi_ref!(engine, 0);
+    engine
+        .preedit
+        .segments
+        .get(index as usize)
+        .map(|s| s.attr)
+        .unwrap_or(0)
+}
+
 /// Check if there's a commit pending
 #[unsafe(no_mangle)]
 pub extern "C" fn karukan_engine_has_commit(engine: *const KarukanEngine) -> c_int {

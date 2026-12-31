@@ -94,7 +94,7 @@ impl InputMethodEngine {
     /// Split `chars` with the engine's configured rules. The single place
     /// the settings and the manual breaks meet [`group_chunks`], so a new
     /// rule reaches every caller at once.
-    fn split_chunks(&self, chars: &[char]) -> Vec<String> {
+    pub(super) fn split_chunks(&self, chars: &[char]) -> Vec<String> {
         let limits = ChunkLimits {
             chars: self.chunk_chars(),
             symbols: self.config.chunk_symbols,

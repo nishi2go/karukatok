@@ -92,6 +92,13 @@ verbose = false
 # 変換を始めてから。絵文字モードの候補は設定に関わらず出る。
 candidate_window = "always"
 
+[input]
+# キーマップ設定:
+#   "default" - Karukan標準（一括変換、Ctrl+1〜9で候補選択、Ctrl+Kでカタカナ変換）
+#   "atok"    - ATOK風（2段階変換、←/→・Ctrl+K/Lで文節伸縮、Shift+←/→で文節移動、
+#               ↓/Ctrl+Nで部分確定、候補一覧中は1〜9で直接選択、Tab/Ctrl+Nで推測候補フォーカス）
+keymap = "default"
+
 # どのキーがどの記号を入力するか。幅（半角・全角）は [width] が決める。
 [symbol]
 # 「,」「.」キーが入力する句読点: "、。" / "，．" / "、．" / "，。"

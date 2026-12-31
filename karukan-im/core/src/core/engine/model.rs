@@ -349,13 +349,29 @@ impl InputMethodEngine {
     /// result means "the model produced nothing"; a candidate equal to the
     /// reading is a real answer (kana-only words convert to themselves).
     pub(super) fn model_candidates(&mut self, reading: &str, num_candidates: usize) -> Vec<String> {
+        self.model_candidates_with_prefix(reading, "", num_candidates)
+    }
+
+    /// Like [`Self::model_candidates`], with already-chosen preceding
+    /// segment text folded into the left context.
+    pub(super) fn model_candidates_with_prefix(
+        &mut self,
+        reading: &str,
+        preceding_converted: &str,
+        num_candidates: usize,
+    ) -> Vec<String> {
         if !karukan_engine::contains_kana(reading) {
             return Vec::new();
         }
         let base_ctx = self.truncate_context_for_api();
+        let effective_base = if preceding_converted.is_empty() {
+            base_ctx
+        } else {
+            self.lctx_for(&base_ctx, preceding_converted)
+        };
         let chars: Vec<char> = reading.chars().collect();
         let span_start = self.beam_span_start(&chars);
-        let prefix = self.convert_on_chunk_grid(&chars[..span_start], &base_ctx);
+        let prefix = self.convert_on_chunk_grid(&chars[..span_start], &effective_base);
 
         // Nothing to beam (the reading ends outside Japanese): the grid
         // conversion is the only candidate.
@@ -374,7 +390,7 @@ impl InputMethodEngine {
         // alongside the light beam and puts it first, so the head costs no
         // extra wall time instead of a serial conversion before the beam.
         let span: String = chars[span_start..].iter().collect();
-        let lctx = self.lctx_for(&base_ctx, &prefix);
+        let lctx = self.lctx_for(&effective_base, &prefix);
         // An empty beam means the model produced nothing (unavailable, or a
         // conversion error), which is what "no model suggestion" means to
         // the callers. A beam that returns the reading unchanged is a real

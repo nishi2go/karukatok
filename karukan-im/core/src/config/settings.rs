@@ -29,6 +29,9 @@ pub struct Settings {
     pub learning: LearningSettings,
     /// What the aux line shows
     pub display: DisplaySettings,
+    /// Input keymap settings
+    #[serde(default)]
+    pub input: InputSettings,
     /// Which symbol each configurable key types
     pub symbol: SymbolSettings,
     /// The width kana input comes out at, per character group
@@ -123,6 +126,26 @@ pub enum CandidateWindow {
     Always,
     /// Only once Space starts a conversion.
     Conversion,
+}
+
+/// Keymap style for composing and conversion operations.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeymapStyle {
+    /// Upstream Karukan keymap (single-span conversion, Ctrl+1..9 selection, Ctrl+K katakana).
+    #[default]
+    Default,
+    /// ATOK-style keymap (2-stage Space conversion, segment resizing with Left/Right & Ctrl+K/L,
+    /// partial commit with Down/Ctrl+N, bare 1..9 candidate selection, Tab/Ctrl+N suggestion focus).
+    Atok,
+}
+
+/// Input keymap settings
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct InputSettings {
+    /// Keymap style ("default" or "atok")
+    #[serde(default)]
+    pub keymap: KeymapStyle,
 }
 
 /// Aux-line settings
@@ -524,6 +547,22 @@ max_surface_chars = 10
             CandidateWindow::Conversion
         );
         assert!(!settings.display.verbose);
+    }
+
+    #[test]
+    fn test_input_keymap_setting() {
+        assert_eq!(Settings::default().input.keymap, KeymapStyle::Default);
+
+        let mut atok_file = NamedTempFile::new().unwrap();
+        writeln!(atok_file, "[input]\nkeymap = \"atok\"").unwrap();
+        let settings = Settings::load_from(atok_file.path()).unwrap();
+        assert_eq!(settings.input.keymap, KeymapStyle::Atok);
+
+        // Legacy config without [input] section defaults to KeymapStyle::Default
+        let mut legacy_file = NamedTempFile::new().unwrap();
+        writeln!(legacy_file, "[conversion]\nnum_candidates = 5").unwrap();
+        let legacy = Settings::load_from(legacy_file.path()).unwrap();
+        assert_eq!(legacy.input.keymap, KeymapStyle::Default);
     }
 
     #[test]

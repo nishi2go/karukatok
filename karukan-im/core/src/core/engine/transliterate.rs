@@ -24,11 +24,14 @@ impl Transliteration {
         Self::HalfAlphanumeric,
     ];
 
-    /// F6–F10 bare, and Ctrl+K for katakana (either keysym case, since
-    /// some environments fold Shift into an uppercase keysym).
-    pub(super) fn for_key(key: &KeyEvent) -> Option<Self> {
+    /// F6–F10 bare, and Ctrl+K for katakana in the default keymap (in ATOK
+    /// mode Ctrl+K moves left / shrinks the focused segment). Either keysym
+    /// case is accepted, since some environments fold Shift into an uppercase
+    /// keysym.
+    pub(super) fn for_key(key: &KeyEvent, keymap: KeymapStyle) -> Option<Self> {
         let m = &key.modifiers;
-        if m.control_key
+        if keymap == KeymapStyle::Default
+            && m.control_key
             && !m.alt_key
             && !m.super_key
             && matches!(key.keysym, Keysym::KEY_K | Keysym::KEY_K_UPPER)
@@ -115,21 +118,22 @@ fn case_variants(text: &str) -> Vec<String> {
 }
 
 impl InputMethodEngine {
-    /// Open a conversion whose list is the transliterations of the
-    /// composition, with `form` selected. Pressing the same key again while
-    /// that list is shown steps to the key's next variant.
-    pub(super) fn transliterate(&mut self, form: Transliteration) -> EngineResult {
-        let reading = self.input_buf.settled_reading(&self.converters.romaji);
-        if reading.is_empty() {
-            return EngineResult::consumed();
-        }
-        let keystrokes = self.input_buf.keystrokes();
+    /// Build a transliteration candidate list for `reading` and `keystrokes`,
+    /// positioning the cursor on `form` (and stepping case if `current_shown`
+    /// is already the same transliteration list on the same form).
+    pub(super) fn build_transliteration_list(
+        &self,
+        reading: &str,
+        keystrokes: &str,
+        form: Transliteration,
+        current_shown: Option<&CandidateList>,
+    ) -> Option<CandidateList> {
         let mut rows: Vec<Candidate> = Transliteration::ALL
             .into_iter()
             .flat_map(|t| {
-                t.variants(&reading, &keystrokes)
+                t.variants(reading, keystrokes)
                     .into_iter()
-                    .map(|text| t.candidate(text, &reading))
+                    .map(|text| t.candidate(text, reading))
                     .collect::<Vec<_>>()
             })
             .collect();
@@ -138,16 +142,14 @@ impl InputMethodEngine {
         // list: only then does the case step on. The row carries the form
         // that was pressed (stamped below), so F6 then F10 on `k`, whose
         // forms all read `k`, starts F10 at the typed case.
-        let variants = form.variants(&reading, &keystrokes);
+        let variants = form.variants(reading, keystrokes);
         let mut seen = HashSet::new();
         let texts: Vec<&str> = rows
             .iter()
             .map(|c| c.text.as_str())
             .filter(|t| seen.insert(*t))
             .collect();
-        let repeated = self
-            .state
-            .candidates()
+        let repeated = current_shown
             .filter(|shown| {
                 shown
                     .candidates()
@@ -163,9 +165,7 @@ impl InputMethodEngine {
         let step = repeated
             .and_then(|c| variants.iter().position(|v| *v == c.text))
             .map_or(0, |i| (i + 1) % variants.len());
-        let Some(target) = variants.get(step).cloned() else {
-            return EngineResult::consumed();
-        };
+        let target = variants.get(step)?.clone();
 
         // Forms can share a surface (`Linux` reads the same in every form)
         // and the list keeps one row per surface, the first. Give that row
@@ -183,6 +183,23 @@ impl InputMethodEngine {
         {
             candidates.set_cursor(index);
         }
+        Some(candidates)
+    }
+
+    /// Open a conversion whose list is the transliterations of the
+    /// composition, with `form` selected. Pressing the same key again while
+    /// that list is shown steps to the key's next variant.
+    pub(super) fn transliterate(&mut self, form: Transliteration) -> EngineResult {
+        let reading = self.input_buf.settled_reading(&self.converters.romaji);
+        if reading.is_empty() {
+            return EngineResult::consumed();
+        }
+        let keystrokes = self.input_buf.keystrokes();
+        let Some(candidates) =
+            self.build_transliteration_list(&reading, &keystrokes, form, self.state.candidates())
+        else {
+            return EngineResult::consumed();
+        };
         // Like Space: the list replaces the live display, so cancelling
         // returns to the kana, not to the live conversion.
         self.live.shown = false;

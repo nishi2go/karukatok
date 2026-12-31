@@ -46,6 +46,7 @@ pub(crate) use ffi_ref;
 
 use karukan_im::config::Settings;
 use karukan_im::core::engine::{EngineAction, EngineConfig, InputMethodEngine};
+use karukan_im::core::preedit::AttributeType;
 
 static INIT_LOGGING: Once = Once::new();
 
@@ -61,11 +62,20 @@ fn init_logging() {
     });
 }
 
+/// One styled byte range of the preedit text.
+#[derive(Default, Clone, Copy)]
+struct PreeditSegmentSpan {
+    start_bytes: u32,
+    end_bytes: u32,
+    attr: u32,
+}
+
 /// Cached preedit text and caret position for FFI consumption.
 #[derive(Default)]
 struct PreeditCache {
     text: CString,
     caret_bytes: u32,
+    segments: Vec<PreeditSegmentSpan>,
     dirty: bool,
 }
 
@@ -150,15 +160,29 @@ impl KarukanEngine {
         for action in actions {
             match action {
                 EngineAction::UpdatePreedit(preedit) => {
-                    let caret_chars = preedit.caret();
-                    let caret_bytes = preedit
-                        .text()
-                        .char_indices()
-                        .nth(caret_chars)
-                        .map(|(i, _)| i)
-                        .unwrap_or(preedit.text().len());
-                    self.preedit.caret_bytes = caret_bytes as u32;
-                    self.preedit.text = CString::new(preedit.text()).unwrap_or_default();
+                    let text = preedit.text();
+                    let char_to_byte = |char_idx: usize| -> u32 {
+                        text.char_indices()
+                            .nth(char_idx)
+                            .map(|(i, _)| i)
+                            .unwrap_or(text.len()) as u32
+                    };
+                    self.preedit.caret_bytes = char_to_byte(preedit.caret());
+                    self.preedit.segments = preedit
+                        .attributes()
+                        .iter()
+                        .map(|a| PreeditSegmentSpan {
+                            start_bytes: char_to_byte(a.start),
+                            end_bytes: char_to_byte(a.end),
+                            attr: match a.attr_type {
+                                AttributeType::Underline => 0,
+                                AttributeType::UnderlineDouble => 1,
+                                AttributeType::Highlight => 2,
+                                AttributeType::Reverse => 3,
+                            },
+                        })
+                        .collect();
+                    self.preedit.text = CString::new(text).unwrap_or_default();
                     self.preedit.dirty = true;
                 }
                 EngineAction::ShowCandidates(candidates) => {

@@ -117,6 +117,14 @@ I2026-02-24 22:57:54.252982 addonmanager.cpp:195] Loaded addon karukan
 >
 > ダウンロードが完了するまではモデルによる変換が使えず、かな入力と辞書変換のみで動作します。完了すると自動でモデル変換が有効になります。2回目以降はキャッシュ済みのモデルが使われるため、すぐに使えます。
 
+### システム辞書とATOK風キーマップ
+
+- **システム辞書**: 語彙補完（特に短い文節・推測候補）のため、[システム辞書の導入](../../docs/dictionary.md) を参照し `dict.tgz` の `dict.bin` を `~/.local/share/karukan-im/dict.bin` に配置することを推奨します。
+- **ATOK風キーマップ**: `~/.config/karukan-im/config.toml` に `[input] keymap = "atok"` を設定すると、文節伸縮・部分確定・`1〜9` 直接選択・推測候補フォーカスが有効になります。詳細は [設定](../../docs/configuration.md#キーマップinput) と [キーバインド一覧](../../docs/key-bindings.md#atok風キーマップinput-keymap--atok) を参照してください。
+
+> [!TIP]
+> **KDE Plasma (Wayland) での再起動について**: `kwin_wayland` が仮想キーボードとして `fcitx5` を管理している環境では、ターミナルから直接 `fcitx5 -r` を実行すると KWin から引き継がれた `WAYLAND_SOCKET` が失われます。アドオンや設定を反映する際は、KDE システム設定で仮想キーボードを再選択するか、`kwriteconfig6 --file kwinrc --group Wayland --key InputMethod --notify` で切り替えて KWin 経由で再起動してください。
+
 ## Surrounding Text
 
 エディタからカーソル位置周辺のテキストを取得し、変換精度を向上させます。

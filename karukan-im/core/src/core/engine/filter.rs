@@ -113,6 +113,9 @@ impl InputMethodEngine {
         };
         let view = self.source_view(next, &reading);
         let list = self.settle_candidates(view);
+        if self.segments.is_some() {
+            return self.render_atok_stage2(list, Some(next));
+        }
         let selected = list.selected_text().unwrap_or(&reading).to_string();
         let preedit = Preedit::with_text_highlighted(&selected);
         // The aux leads with what the user typed, tail included — typing
@@ -152,11 +155,17 @@ impl InputMethodEngine {
     /// folds shared texts into the highest-priority source, which would
     /// hide them from every lower source's view.
     fn source_view(&mut self, source: CandidateSource, reading: &str) -> Vec<Candidate> {
+        let is_multi_segment = self.segments.as_ref().is_some_and(|s| s.segments.len() > 1);
         // Learning/dictionary views predict on the live base + romaji tail;
-        // model and rewriter cannot consume a tail and use the settled
+        // model, rewriter, and multi-segment partial views use the settled
         // `reading` — the exact text Enter commits.
-        let (base, pending) = self.live_query_split(reading);
+        let (base, pending) = if is_multi_segment {
+            (reading.to_string(), String::new())
+        } else {
+            self.live_query_split(reading)
+        };
         match source {
+            CandidateSource::Learning if is_multi_segment => self.lookup_learning_exact(reading),
             CandidateSource::Learning => self.lookup_learning_history(&base, &pending),
             // One dictionary view over both dictionaries: usually the user
             // just wants to look the reading up, not to pick which book it
@@ -168,7 +177,14 @@ impl InputMethodEngine {
             // A paged dictionary browser wants everything: uncapped, and
             // predictive from the first char (no flood guard).
             CandidateSource::UserDictionary | CandidateSource::Dictionary => self
-                .search_dictionaries(&base, &pending, usize::MAX, usize::MAX, 1, None)
+                .search_dictionaries(
+                    &base,
+                    &pending,
+                    usize::MAX,
+                    if is_multi_segment { 0 } else { usize::MAX },
+                    1,
+                    None,
+                )
                 .into_candidates()
                 .map(|ac| ac.into_candidate(&base))
                 .collect(),
@@ -216,7 +232,12 @@ impl InputMethodEngine {
     /// conversion as the mixed list, so right after Space this is normally
     /// a pure cache replay of the list's model rows.
     fn model_source_view(&mut self, reading: &str) -> Vec<Candidate> {
-        self.model_candidates(reading, self.config.num_candidates)
+        let preceding = self
+            .segments
+            .as_ref()
+            .map(|sc| self.atok_preceding_text(sc.focus))
+            .unwrap_or_default();
+        self.model_candidates_with_prefix(reading, &preceding, self.config.num_candidates)
             .into_iter()
             .map(|text| Candidate {
                 text,

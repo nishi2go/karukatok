@@ -220,7 +220,15 @@ impl InputMethodEngine {
 
     /// Process key in hiragana input state
     pub(super) fn process_key_composing(&mut self, key: &KeyEvent) -> EngineResult {
-        if let Some(form) = Transliteration::for_key(key)
+        if self.suggestion_focused {
+            if let Some(result) = self.process_key_suggestion_focused(key) {
+                return result;
+            }
+            // Any other key exits suggestion focus and falls through to normal composing.
+            self.suggestion_focused = false;
+        }
+
+        if let Some(form) = Transliteration::for_key(key, self.config.keymap)
             && self.mode.current() != InputMode::Emoji
         {
             return self.transliterate(form);
@@ -228,6 +236,25 @@ impl InputMethodEngine {
 
         // Handle Ctrl+key shortcuts
         if key.modifiers.control_key {
+            if self.config.keymap == KeymapStyle::Atok
+                && !key.modifiers.alt_key
+                && !key.modifiers.super_key
+            {
+                match key.keysym {
+                    // ATOK: Ctrl+K / Ctrl+L move left / right in composing mode
+                    Keysym::KEY_K | Keysym::KEY_K_UPPER if !key.modifiers.shift_key => {
+                        return self.move_caret_left();
+                    }
+                    Keysym::KEY_L | Keysym::KEY_L_UPPER if !key.modifiers.shift_key => {
+                        return self.move_caret_right();
+                    }
+                    // ATOK: Ctrl+N focuses the composing suggestion list
+                    Keysym::KEY_N | Keysym::KEY_N_UPPER if !key.modifiers.shift_key => {
+                        return self.enter_suggestion_focus(false);
+                    }
+                    _ => {}
+                }
+            }
             match key.keysym {
                 // Ctrl+J: start a new live-conversion chunk at the caret
                 Keysym::KEY_J | Keysym::KEY_J_UPPER => return self.insert_chunk_break(),
@@ -279,6 +306,13 @@ impl InputMethodEngine {
             Keysym::SPACE if self.mode.current() == InputMode::Alphabet => {
                 let space = self.space_char();
                 self.input_char(space)
+            }
+            // Shift+Tab in ATOK mode focuses suggestions from the tail
+            Keysym::ISO_LEFT_TAB if self.config.keymap == KeymapStyle::Atok => {
+                self.enter_suggestion_focus(true)
+            }
+            Keysym::TAB if self.config.keymap == KeymapStyle::Atok => {
+                self.enter_suggestion_focus(key.modifiers.shift_key)
             }
             // Tab triggers conversion that bypasses the learning cache, so users
             // can escape stale or unwanted learned entries (mozc binds Tab to a
@@ -447,5 +481,170 @@ impl InputMethodEngine {
                 .with_action(EngineAction::HideCandidates)
                 .with_action(EngineAction::HideAuxText)
         }
+    }
+
+    /// Enter composing suggestion focus (ATOK keymap Tab / Ctrl+N).
+    /// Builds suggestions on demand even when `candidate_window = "conversion"`.
+    fn enter_suggestion_focus(&mut self, reverse: bool) -> EngineResult {
+        if self.shown_suggestions.is_empty() {
+            let reading = self.input_buf.reading();
+            let mut all_candidates = self.lookup_learning_candidates(&reading);
+            let live = self.live_text();
+            if !live.is_empty() {
+                append_candidates_dedup(
+                    &mut all_candidates,
+                    vec![Candidate::with_reading(live, &reading)],
+                );
+            }
+            append_candidates_dedup(&mut all_candidates, self.lookup_dict_candidates(&reading));
+            append_candidates_dedup(&mut all_candidates, self.lookup_rewriter_variants(&reading));
+            if all_candidates.is_empty() {
+                return EngineResult::consumed();
+            }
+            self.shown_suggestions = self.settle_candidates(all_candidates);
+        }
+        if self.shown_suggestions.is_empty() {
+            return EngineResult::consumed();
+        }
+        self.suggestion_focused = true;
+        let last = self.shown_suggestions.len().saturating_sub(1);
+        self.shown_suggestions
+            .set_cursor(if reverse { last } else { 0 });
+        self.render_suggestion_focused()
+    }
+
+    /// Render the currently focused composing suggestion in preedit, popup, and aux text.
+    fn render_suggestion_focused(&self) -> EngineResult {
+        let selected_text = self
+            .shown_suggestions
+            .selected_text()
+            .unwrap_or("")
+            .to_string();
+        let preedit = Preedit::with_text_highlighted(&selected_text);
+        let aux = self.format_aux_suggestion_focused();
+        EngineResult::consumed()
+            .with_action(EngineAction::UpdatePreedit(preedit))
+            .with_action(EngineAction::ShowCandidates(self.shown_suggestions.clone()))
+            .with_action(EngineAction::UpdateAuxText(aux))
+    }
+
+    /// Aux line while navigating composing suggestions.
+    fn format_aux_suggestion_focused(&self) -> String {
+        let typed = format!("{}{}", self.input_buf.reading(), self.input_buf.pending());
+        let selected = self.shown_suggestions.selected();
+        let reading_label = match selected.and_then(|c| c.reading.as_deref()) {
+            Some(full) if full != typed => format!("{typed} → {full}"),
+            _ => typed,
+        };
+        let page_info = if self.shown_suggestions.total_pages() > 1 {
+            format!(
+                " ({}/{})",
+                self.shown_suggestions.current_page() + 1,
+                self.shown_suggestions.total_pages()
+            )
+        } else {
+            String::new()
+        };
+        let source_label = selected
+            .and_then(Candidate::source_label)
+            .map(|l| format!(" | {l}"))
+            .unwrap_or_default();
+        format!(
+            "{}[推測]{page_info} {reading_label}{source_label}",
+            self.mode_indicator()
+        )
+    }
+
+    /// Navigate within the focused composing suggestion list.
+    fn navigate_suggestion(&mut self, op: impl FnOnce(&mut CandidateList) -> bool) -> EngineResult {
+        if self.shown_suggestions.is_empty() {
+            return EngineResult::consumed();
+        }
+        op(&mut self.shown_suggestions);
+        self.render_suggestion_focused()
+    }
+
+    /// Handle keys while composing suggestions are focused. Returns `None` when
+    /// the key should exit suggestion focus and fall through to normal composing.
+    fn process_key_suggestion_focused(&mut self, key: &KeyEvent) -> Option<EngineResult> {
+        if key.modifiers.alt_key {
+            return Some(EngineResult::not_consumed());
+        }
+        match key.keysym {
+            Keysym::RETURN => Some(self.commit_focused_suggestion()),
+            Keysym::KEY_M | Keysym::KEY_M_UPPER if key.modifiers.control_key => {
+                Some(self.commit_focused_suggestion())
+            }
+            Keysym::ESCAPE | Keysym::BACKSPACE => Some(self.exit_suggestion_focus()),
+            Keysym::KEY_H | Keysym::KEY_H_UPPER if key.modifiers.control_key => {
+                Some(self.exit_suggestion_focus())
+            }
+            Keysym::ISO_LEFT_TAB => Some(self.navigate_suggestion(CandidateList::move_prev)),
+            Keysym::TAB if key.modifiers.shift_key => {
+                Some(self.navigate_suggestion(CandidateList::move_prev))
+            }
+            Keysym::TAB | Keysym::DOWN => Some(self.navigate_suggestion(CandidateList::move_next)),
+            Keysym::UP => Some(self.navigate_suggestion(CandidateList::move_prev)),
+            Keysym::KEY_N | Keysym::KEY_N_UPPER if key.modifiers.control_key => {
+                Some(self.navigate_suggestion(CandidateList::move_next))
+            }
+            Keysym::KEY_P | Keysym::KEY_P_UPPER if key.modifiers.control_key => {
+                Some(self.navigate_suggestion(CandidateList::move_prev))
+            }
+            Keysym::PAGE_DOWN => Some(self.navigate_suggestion(CandidateList::next_page)),
+            Keysym::PAGE_UP => Some(self.navigate_suggestion(CandidateList::prev_page)),
+            Keysym::SPACE if !key.modifiers.any() => {
+                self.suggestion_focused = false;
+                Some(self.start_conversion(LearningLookup::Use))
+            }
+            _ if key.modifiers.control_key => key
+                .keysym
+                .digit_value()
+                .map(|digit| self.select_shown_candidate(digit)),
+            _ if !key.modifiers.any() => key
+                .keysym
+                .digit_value()
+                .map(|digit| self.select_shown_candidate(digit)),
+            _ => None,
+        }
+    }
+
+    /// Exit suggestion focus back to untouched composing state.
+    fn exit_suggestion_focus(&mut self) -> EngineResult {
+        self.suggestion_focused = false;
+        self.shown_suggestions.set_cursor(0);
+        let preedit = self.set_composing_state();
+        let candidates_action = if self.shown_suggestions.is_empty() {
+            EngineAction::HideCandidates
+        } else {
+            EngineAction::ShowCandidates(self.shown_suggestions.clone())
+        };
+        EngineResult::consumed()
+            .with_action(EngineAction::UpdatePreedit(preedit))
+            .with_action(candidates_action)
+            .with_action(EngineAction::UpdateAuxText(self.format_aux_composing()))
+    }
+
+    /// Commit whichever composing suggestion is currently selected.
+    fn commit_focused_suggestion(&mut self) -> EngineResult {
+        let Some(selected) = self.shown_suggestions.selected() else {
+            return EngineResult::consumed();
+        };
+        let text = selected.text.clone();
+        let reading = selected.reading.clone();
+        let source = selected.source;
+        if text.is_empty() {
+            return EngineResult::consumed();
+        }
+        let learn_reading = if source.is_none_or(|s| s.is_learnable()) {
+            reading.or_else(|| Some(self.input_buf.reading()))
+        } else {
+            None
+        };
+        self.finish_conversion(&text, &learn_reading);
+        EngineResult::consumed()
+            .with_action(EngineAction::Commit(text))
+            .with_action(EngineAction::HideCandidates)
+            .with_action(EngineAction::HideAuxText)
     }
 }

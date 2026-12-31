@@ -114,6 +114,15 @@ candidate_window = "always"     # "conversion" にすると Space で変換を�
 
 既定では入力中から候補ウィンドウが開き、学習・辞書・AI の候補を Ctrl+1〜9 で選べます。`"conversion"` にすると入力中は開かず、Space で変換を始めたときだけ開きます。補助テキストも候補ウィンドウの一部なので一緒に出なくなります。絵文字モードの候補は設定に関わらず表示されます。
 
+## キーマップ（`[input]`）
+
+```toml
+[input]
+keymap = "atok"                 # "default"（既定）または "atok"（ATOK風の2段階変換・文節伸縮・部分確定）
+```
+
+`"atok"` にすると、ライブ変換 OFF 時は1回目の `Space` でプリエディット変換のみを行い2回目の `Space` で候補一覧を開く2段階操作になります。ライブ変換 ON 時（既定）は入力中にすでにトップ候補へ変換されているため、1回目の `Space` で直接候補一覧が開きます。`←`/`→`・`Ctrl+K`/`Ctrl+L` で注目文節を伸縮、`Shift+←`/`Shift+→` で文節移動、`↓`・`Ctrl+N` で部分確定、候補一覧中の `1〜9` で直接選択できます。全キー一覧は [Key Bindings](key-bindings.md#atok風キーマップinput-keymap--atok) を参照してください。
+
 ## 詳細表示（verbose）
 
 ```toml

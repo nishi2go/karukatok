@@ -107,6 +107,10 @@ impl CandidateBuilder {
 impl InputMethodEngine {
     /// Start kanji conversion for the current buffer (Space/Down/Tab).
     pub(super) fn start_conversion(&mut self, learning: LearningLookup) -> EngineResult {
+        if self.config.keymap == KeymapStyle::Atok && self.mode.current() != InputMode::Emoji {
+            return self.start_atok_conversion(learning);
+        }
+
         // Resolve the reading without touching the composition, so Esc
         // returns to an editable buffer with the romaji tail still live.
         let reading = self.input_buf.settled_reading(&self.converters.romaji);
@@ -157,7 +161,7 @@ impl InputMethodEngine {
 
     /// Map builder output to the public [`CandidateList`] shown in the
     /// conversion window, settled at the configured width.
-    fn to_conversion_candidate_list(
+    pub(super) fn to_conversion_candidate_list(
         &self,
         mut candidates: Vec<AnnotatedCandidate>,
         reading: &str,
@@ -460,6 +464,27 @@ impl InputMethodEngine {
         self.lookup_learning(reading, pending, usize::MAX)
     }
 
+    /// Exact-only learning history for a partial segment inside ATOK
+    /// segmented conversion.
+    pub(super) fn lookup_learning_exact(&self, reading: &str) -> Vec<Candidate> {
+        let Some(cache) = &self.learning else {
+            return vec![];
+        };
+        let mut candidates = Vec::new();
+        let mut seen = HashSet::new();
+        for (surface, _) in cache.lookup(reading) {
+            if seen.insert(surface.clone()) {
+                candidates.push(Candidate {
+                    text: surface,
+                    reading: Some(reading.to_string()),
+                    source: Some(CandidateSource::Learning),
+                    description: None,
+                });
+            }
+        }
+        candidates
+    }
+
     fn lookup_learning(&self, reading: &str, pending: &str, max: usize) -> Vec<Candidate> {
         let Some(cache) = &self.learning else {
             return vec![];
@@ -615,12 +640,15 @@ impl InputMethodEngine {
     }
 
     pub(super) fn process_key_conversion(&mut self, key: &KeyEvent) -> EngineResult {
+        if self.segments.is_some() {
+            return self.process_key_atok_conversion(key);
+        }
         // Alt chords pass through before any binding matches: Alt+Tab must
         // navigate and Alt+Return must not commit.
         if key.modifiers.alt_key {
             return EngineResult::not_consumed();
         }
-        if let Some(form) = Transliteration::for_key(key)
+        if let Some(form) = Transliteration::for_key(key, self.config.keymap)
             && self.mode.current() != InputMode::Emoji
         {
             return self.transliterate(form);
@@ -743,7 +771,7 @@ impl InputMethodEngine {
     /// composing path, then re-enter the conversion with the previous
     /// source filter if one was active. With a filter the composing render
     /// is discarded, so its auto-suggest inference is suppressed.
-    fn refine_through_composing(&mut self, key: &KeyEvent) -> EngineResult {
+    pub(super) fn refine_through_composing(&mut self, key: &KeyEvent) -> EngineResult {
         let filter = self.state.filter();
         let result =
             self.in_composing(filter.is_some(), |engine| engine.process_key_composing(key));
@@ -852,7 +880,7 @@ impl InputMethodEngine {
     /// Whether the selected candidate can be removed from the learning
     /// history. False when nothing is selected, so the delete chord stays
     /// inert outside the case it is meant for.
-    fn selected_is_deletable(&self) -> bool {
+    pub(super) fn selected_is_deletable(&self) -> bool {
         self.state
             .candidates()
             .and_then(|c| c.selected())
@@ -982,7 +1010,11 @@ impl InputMethodEngine {
     pub fn select_candidate_on_page(&mut self, page_index: usize) -> EngineResult {
         let start = std::time::Instant::now();
         self.metrics.conversion_ms = 0;
-        let result = self.select_shown_candidate(page_index + 1);
+        let result = if self.segments.is_some() {
+            self.select_atok_candidate(page_index + 1)
+        } else {
+            self.select_shown_candidate(page_index + 1)
+        };
         self.metrics.process_key_ms = start.elapsed().as_millis() as u64;
         result
     }

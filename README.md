@@ -1,7 +1,7 @@
 <div align="center">
   <img src="icon.png" width="128" alt="karukan" />
-  <h1>Karukan</h1>
-  <p>Linux・macOS向け日本語入力システム — ニューラルかな漢字変換エンジン</p>
+  <h1>Karukan (ATOK風カスタマイズ版)</h1>
+  <p>ニューラルかな漢字変換エンジン Karukan をベースに、候補選択・部分確定の使用感を ATOK に近づけた日本語入力システム（Linux・macOS）</p>
 
   [![CI (engine)](https://github.com/togatoga/karukan/actions/workflows/karukan-engine-ci.yml/badge.svg)](https://github.com/togatoga/karukan/actions/workflows/karukan-engine-ci.yml)
   [![CI (im)](https://github.com/togatoga/karukan/actions/workflows/karukan-im-ci.yml/badge.svg)](https://github.com/togatoga/karukan/actions/workflows/karukan-im-ci.yml)
@@ -13,6 +13,14 @@
 <div align="center">
   <img src="images/demo.gif" width="800" alt="karukan demo" />
 </div>
+
+## 目的
+
+このリポジトリは [togatoga/karukan](https://github.com/togatoga/karukan) の高速なローカルニューラルかな漢字変換（`llama.cpp` + `jinen`）やライブ変換を活かしつつ、**候補選択**と**部分候補の選択・確定（文節操作）**の使用感を **ATOK** に近づけることを目的としたカスタマイズ版です。
+
+- `←`/`→`（`Ctrl+K`/`Ctrl+L`）による文節範囲の伸縮と、`Shift+←`/`Shift+→` による注目文節の移動・ハイライト表示
+- `↓`・`Ctrl+N` による注目文節までの部分確定と後続変換の継続
+- 数字キー `1〜9`・マウスクリックによる直接候補選択、入力中の `Tab`/`Ctrl+N` 推測候補フォーカス、ライブ変換 ON 時の1回目 `Space` での候補一覧展開（`config.toml` の `[input] keymap = "atok"` / `"default"` で切替可能）
 
 ## プロジェクト構成
 
@@ -36,6 +44,7 @@ IME本体(コアエンジン + 各プラットフォームのフロントエン�
 - **単漢字変換**: 読み全体を漢字1文字ずつ候補にする（「たか」→ 高・嵩・鷹など）。モデルや辞書が出さない字を候補一覧の後方から拾える。旧字体・異体字には「高の異体字」のような注釈付き（[単漢字変換](docs/single-kanji.md) 参照）
 - **絵文字入力**: かな読み（`ぴえん` → 🥺、`きんにく` → 💪）と Slack 風 `:trigger` クエリ（`:smile` → 😄、`:halo` → 😇）の両方をサポート
 - **変換ペルソナ**: よく書く文章と関連のあるキーワードを config.toml に書くと、それに寄せた変換が出やすくなる（[変換ペルソナ](docs/persona.md) 参照）
+- **ATOK風キーマップ (`[input] keymap = "atok"`)**: `←`/`→`・`Ctrl+K`/`Ctrl+L` での文節伸縮、`Shift+←`/`Shift+→` での注目文節移動、`↓`・`Ctrl+N` での部分確定、候補一覧中の `1〜9`・クリック直接選択、`Tab`/`Ctrl+N` での推測候補フォーカスに対応。ライブ変換 ON 時は1回目の `Space` で候補一覧を直接開き、OFF 時はプリエディット変換→候補一覧の2段階動作になる（[ATOK風キーマップ](docs/key-bindings.md#atok風キーマップinput-keymap--atok) 参照）
 
 > **Note:** 初回起動時にHugging Faceからモデルをバックグラウンドでダウンロードします。ダウンロード中もかな入力と辞書変換はそのまま使え、モデルの読み込みが完了すると自動でニューラル変換が有効になります。ネットワークを使うのはこの初回ダウンロードだけで、2回目以降はダウンロード済みのモデルが使われます。
 
@@ -43,6 +52,7 @@ IME本体(コアエンジン + 各プラットフォームのフロントエン�
 
 - **Linux (fcitx5)**: [karukan-fcitx5 の README](karukan-im/fcitx5/README.md#install) を参照
 - **macOS**: [karukan-macos の README](karukan-im/macos/README.md) を参照
+- **システム辞書**: 語彙補完のため [システム辞書の導入](docs/dictionary.md)（`~/.local/share/karukan-im/dict.bin`）を推奨
 
 ## バージョンの確認
 
@@ -56,8 +66,8 @@ IME本体(コアエンジン + 各プラットフォームのフロントエン�
 
 ## ドキュメント
 
-- [キーバインド一覧](docs/key-bindings.md) — 共通キーバインドと Linux / macOS 固有キー
-- [設定](docs/configuration.md) — config.toml の設定項目、ライブ変換、変換ストラテジー、学習キャッシュ
+- [キーバインド一覧](docs/key-bindings.md) — 共通キーバインド、ATOK風キーマップ、Linux / macOS 固有キー
+- [設定](docs/configuration.md) — config.toml の設定項目、ライブ変換、キーマップ切替、変換ストラテジー、学習キャッシュ
 - [辞書](docs/dictionary.md) — システム辞書のインストール、ユーザー辞書、候補の優先順位
 - [ユーザー辞書](docs/user-dictionary.md) — 対応形式（Mozc/Google IME TSV・バイナリ）と登録方法
 - [変換ペルソナ](docs/persona.md) — よく書く文章と関連のあるキーワードを書いて、変換をそれに寄せる方法

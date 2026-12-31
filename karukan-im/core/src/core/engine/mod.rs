@@ -3,6 +3,7 @@
 //! This module contains the main `InputMethodEngine` struct that coordinates between
 //! the romaji converter, kanji converter, and manages the IME state.
 
+mod atok;
 mod cache;
 mod chunk;
 mod command;
@@ -41,7 +42,7 @@ use super::candidate::{Candidate, CandidateList, CandidateSource};
 use super::keycode::{KeyEvent, Keysym};
 use super::preedit::Preedit;
 use super::state::InputState;
-use crate::config::settings::{CandidateWindow, Settings, SpaceStyle};
+use crate::config::settings::Settings;
 
 /// A conversion candidate tagged with its source and an optional description.
 ///
@@ -161,6 +162,12 @@ pub struct InputMethodEngine {
     /// selects. The Conversion state owns its own list; this covers the
     /// Composing state, which renders candidates without holding them.
     shown_suggestions: CandidateList,
+    /// True while the user is navigating composing suggestions (ATOK keymap
+    /// Tab / Ctrl+N).
+    suggestion_focused: bool,
+    /// Active ATOK segmented conversion state (only used when
+    /// `config.keymap == KeymapStyle::Atok`).
+    segments: Option<atok::SegmentedConversion>,
     /// Dictionaries (system, user)
     dicts: Dictionaries,
     /// Learning cache (user conversion history)
@@ -196,6 +203,8 @@ impl InputMethodEngine {
             conversion_cache: ConversionCache::default(),
             suppress_suggest: false,
             shown_suggestions: CandidateList::default(),
+            suggestion_focused: false,
+            segments: None,
             dicts: Dictionaries::default(),
             learning: None,
             model_loading: None,
@@ -299,6 +308,8 @@ impl InputMethodEngine {
         self.chunks.clear();
         self.chunk_breaks.clear();
         self.shown_suggestions = CandidateList::default();
+        self.suggestion_focused = false;
+        self.segments = None;
     }
 
     /// End the composition: clear the buffer, live display, and chunks,
@@ -385,6 +396,7 @@ impl InputMethodEngine {
     /// Update state to Composing with the current preedit, returning it.
     /// Automatically uses live conversion display when `live_text()` is non-empty.
     fn set_composing_state(&mut self) -> Preedit {
+        self.segments = None;
         let preedit = self.build_composing_preedit();
         self.state = InputState::Composing {
             preedit: preedit.clone(),
@@ -458,6 +470,26 @@ impl InputMethodEngine {
             Some(keep_first_chars(right_context, self.config.context_chars))
         };
 
+        self.surrounding_context = Some(SurroundingContext { left, right });
+    }
+
+    /// Append partially committed text onto the left surrounding context so
+    /// subsequent conversions on the remaining segments keep accurate context.
+    pub(super) fn append_left_context(&mut self, committed: &str) {
+        if self.config.context_chars == 0 || committed.trim().is_empty() {
+            return;
+        }
+        let prev_left = self
+            .surrounding_context
+            .as_ref()
+            .and_then(|c| c.left.as_deref())
+            .unwrap_or("");
+        let combined = format!("{prev_left}{committed}");
+        let left = Some(keep_last_chars(&combined, self.config.context_chars));
+        let right = self
+            .surrounding_context
+            .as_ref()
+            .and_then(|c| c.right.clone());
         self.surrounding_context = Some(SurroundingContext { left, right });
     }
 
@@ -678,6 +710,7 @@ impl InputMethodEngine {
         if self.config.candidate_window == CandidateWindow::Always
             || !matches!(self.state, InputState::Composing { .. })
             || self.mode.current() == InputMode::Emoji
+            || self.suggestion_focused
         {
             return result;
         }
@@ -707,6 +740,14 @@ impl InputMethodEngine {
             // The frontends commit this way when focus leaves. A selected
             // command is not typed as its label, and since no confirmation
             // could be seen, the setting is left as it was.
+            InputState::Conversion { .. } if self.segments.is_some() => {
+                if self.selected_command().is_some() {
+                    self.end_composition();
+                    String::new()
+                } else {
+                    self.commit_atok_segments_text()
+                }
+            }
             InputState::Conversion { .. } if self.selected_command().is_some() => {
                 self.end_composition();
                 String::new()

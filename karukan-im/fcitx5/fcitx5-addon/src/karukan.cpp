@@ -203,7 +203,35 @@ void KarukanState::updateUI() {
 
         Text preedit;
         if (preeditText && preeditLen > 0) {
-            preedit.append(std::string(preeditText, preeditLen), TextFormatFlag::Underline);
+            std::string fullText(preeditText, preeditLen);
+            uint32_t segCount = karukan_engine_get_preedit_segment_count(rustEngine_);
+            if (segCount > 0) {
+                uint32_t cursor = 0;
+                for (uint32_t i = 0; i < segCount; i++) {
+                    uint32_t start = karukan_engine_get_preedit_segment_start(rustEngine_, i);
+                    uint32_t end = karukan_engine_get_preedit_segment_end(rustEngine_, i);
+                    uint32_t attr = karukan_engine_get_preedit_segment_attr(rustEngine_, i);
+                    if (start > fullText.size() || end > fullText.size() || end <= start) {
+                        continue;
+                    }
+                    if (start > cursor) {
+                        preedit.append(fullText.substr(cursor, start - cursor),
+                                       TextFormatFlag::Underline);
+                    }
+                    TextFormatFlags flag = TextFormatFlag::Underline;
+                    if (attr == KARUKAN_ATTR_HIGHLIGHT || attr == KARUKAN_ATTR_REVERSE ||
+                        attr == KARUKAN_ATTR_UNDERLINE_DOUBLE) {
+                        flag = TextFormatFlag::HighLight;
+                    }
+                    preedit.append(fullText.substr(start, end - start), flag);
+                    cursor = end;
+                }
+                if (cursor < fullText.size()) {
+                    preedit.append(fullText.substr(cursor), TextFormatFlag::Underline);
+                }
+            } else {
+                preedit.append(fullText, TextFormatFlag::Underline);
+            }
             preedit.setCursor(static_cast<int>(preeditCaret));
         }
 
@@ -338,9 +366,7 @@ void KarukanEngine::selectCandidate(InputContext* ic, int index) {
         return;
     }
 
-    // Process the selection key (1-9)
-    uint32_t keysym = XKB_KEY_1 + index;
-    karukan_engine_process_key(rustEngine, keysym, 0, 0);
+    karukan_engine_select_candidate(rustEngine, static_cast<uint32_t>(index));
 
     state->updateUI();
 }

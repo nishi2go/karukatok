@@ -506,3 +506,44 @@ fn test_ffi_standalone_shift_does_not_toggle_mode() {
         "After standalone Shift, 'a' should still produce hiragana"
     );
 }
+
+#[test]
+fn test_ffi_atok_segment_attributes_and_select_candidate() {
+    let mut settings = Settings::default();
+    settings.input.keymap = karukan_im::config::settings::KeymapStyle::Atok;
+    let e = TestEngine(Box::into_raw(Box::new(KarukanEngine::with_settings(
+        settings,
+    ))));
+
+    const XKB_KEY_U: u32 = 0x75;
+    const XKB_KEY_E: u32 = 0x65;
+    const XKB_KEY_SPACE: u32 = 0x20;
+    const XKB_KEY_LEFT: u32 = 0xff51;
+
+    e.press(XKB_KEY_A);
+    e.press(XKB_KEY_I);
+    e.press(XKB_KEY_U);
+    e.press(XKB_KEY_E);
+    // 1st Space -> Stage 1
+    e.press(XKB_KEY_SPACE);
+    // Shrink by 2 -> ["あい", "うえ"]
+    e.press(XKB_KEY_LEFT);
+    e.press(XKB_KEY_LEFT);
+
+    assert_eq!(karukan_engine_get_preedit_segment_count(e.ptr()), 2);
+    // Segment 0 ("あい" = 6 UTF-8 bytes) is highlighted (attr 2)
+    assert_eq!(karukan_engine_get_preedit_segment_start(e.ptr(), 0), 0);
+    assert_eq!(karukan_engine_get_preedit_segment_end(e.ptr(), 0), 6);
+    assert_eq!(karukan_engine_get_preedit_segment_attr(e.ptr(), 0), 2);
+    // Segment 1 ("うえ" = bytes 6..12) is underlined (attr 0)
+    assert_eq!(karukan_engine_get_preedit_segment_start(e.ptr(), 1), 6);
+    assert_eq!(karukan_engine_get_preedit_segment_end(e.ptr(), 1), 12);
+    assert_eq!(karukan_engine_get_preedit_segment_attr(e.ptr(), 1), 0);
+
+    // 2nd Space opens Stage 2; selecting candidate 0 on non-final segment advances focus to segment 1
+    e.press(XKB_KEY_SPACE);
+    assert_eq!(karukan_engine_select_candidate(e.ptr(), 0), 1);
+    assert!(!e.has_commit());
+    assert_eq!(karukan_engine_get_preedit_segment_attr(e.ptr(), 0), 0);
+    assert_eq!(karukan_engine_get_preedit_segment_attr(e.ptr(), 1), 2);
+}

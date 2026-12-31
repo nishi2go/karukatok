@@ -13,6 +13,7 @@ fcitx5（Linux）および macOS Swift フロントエンドで共有される�
 - 日本語・英数字の混合入力（Shift切り替え）
 - Surrounding Textによる文脈を考慮した変換
 - システム辞書・ユーザー辞書による候補補完
+- ATOK風キーマップ（`[input] keymap = "atok"`: 文節伸縮・注目文節移動・部分確定・`1〜9` 直接選択・推測候補フォーカス）
 
 > [!NOTE]
 > モデル推論だけでは語彙が限られるため、システム辞書の併用を強く推奨します。システム辞書はIMEに同梱されていないため、別途インストールが必要です。詳しくは [docs/dictionary.md](../../docs/dictionary.md) を参照してください。
@@ -21,8 +22,8 @@ fcitx5（Linux）および macOS Swift フロントエンドで共有される�
 
 ユーザー向けドキュメントは [docs/](../../docs/) にまとまっています:
 
-- [キーバインド一覧](../../docs/key-bindings.md) — 共通キーバインドと Linux / macOS 固有キー
-- [設定](../../docs/configuration.md) — config.toml の設定項目、ライブ変換、変換ストラテジー、学習キャッシュ
+- [キーバインド一覧](../../docs/key-bindings.md) — 共通キーバインド、ATOK風キーマップ、Linux / macOS 固有キー
+- [設定](../../docs/configuration.md) — config.toml の設定項目、ライブ変換、キーマップ切替、変換ストラテジー、学習キャッシュ
 - [辞書](../../docs/dictionary.md) — システム辞書のインストール、ユーザー辞書、候補の優先順位
 
 設定項目の正確な既定値と説明は [`config/default.toml`](config/default.toml) を参照してください（各設定行に日本語コメント付き）。

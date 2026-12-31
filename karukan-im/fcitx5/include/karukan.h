@@ -98,11 +98,37 @@ const char* karukan_engine_get_preedit(const KarukanEngine* engine);
  */
 uint32_t karukan_engine_get_preedit_len(const KarukanEngine* engine);
 
+/* Preedit attribute types matching Rust AttributeType */
+#define KARUKAN_ATTR_UNDERLINE        0
+#define KARUKAN_ATTR_UNDERLINE_DOUBLE 1
+#define KARUKAN_ATTR_HIGHLIGHT        2
+#define KARUKAN_ATTR_REVERSE          3
+
 /*
  * Get the preedit caret (cursor) position in bytes.
  * This indicates where the cursor should be displayed within the preedit text.
  */
 uint32_t karukan_engine_get_preedit_caret(const KarukanEngine* engine);
+
+/*
+ * Get the number of styled preedit segments (attributes).
+ */
+uint32_t karukan_engine_get_preedit_segment_count(const KarukanEngine* engine);
+
+/*
+ * Get the UTF-8 byte start offset of preedit segment `index`.
+ */
+uint32_t karukan_engine_get_preedit_segment_start(const KarukanEngine* engine, uint32_t index);
+
+/*
+ * Get the UTF-8 byte end offset (exclusive) of preedit segment `index`.
+ */
+uint32_t karukan_engine_get_preedit_segment_end(const KarukanEngine* engine, uint32_t index);
+
+/*
+ * Get the attribute type (KARUKAN_ATTR_*) of preedit segment `index`.
+ */
+uint32_t karukan_engine_get_preedit_segment_attr(const KarukanEngine* engine, uint32_t index);
 
 /* --- Commit text --- */
 
@@ -162,6 +188,12 @@ const char* karukan_engine_get_candidate_description(const KarukanEngine* engine
  * Get the current candidate cursor position (selected index).
  */
 uint32_t karukan_engine_get_candidate_cursor(const KarukanEngine* engine);
+
+/*
+ * Select a candidate by 0-based index within the currently displayed page
+ * (e.g., from a mouse click). Returns 1 if consumed, 0 otherwise.
+ */
+int karukan_engine_select_candidate(KarukanEngine* engine, uint32_t page_index);
 
 /* --- Auxiliary text (reading hint) --- */
 
