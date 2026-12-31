@@ -277,7 +277,7 @@ fn test_surrounding_text_sets_context() {
     e.press(XKB_KEY_A);
 
     assert!(
-        e.aux().contains("Karukan"),
+        e.aux().contains("Karukatok"),
         "Aux should contain mode indicator: {}",
         e.aux()
     );

@@ -1,6 +1,6 @@
 # ユーザー辞書
 
-karukan IME はユーザー辞書をサポートしています。ユーザーが独自の単語を登録し、変換候補に反映させることができます。
+karukatok IME はユーザー辞書をサポートしています。ユーザーが独自の単語を登録し、変換候補に反映させることができます。
 
 ## 対応形式
 
@@ -38,7 +38,7 @@ cargo run --release --bin karukan-dict -- build --format mozc input.tsv -o user_
 ユーザー辞書ディレクトリに辞書ファイルを配置するだけで自動的に読み込まれます。
 
 ```
-~/.local/share/karukan-im/user_dicts/
+~/.local/share/karukatok/user_dicts/
 ├── my_dict.txt          ← Mozc TSV 形式
 ├── nico_dict.bin        ← KRKN バイナリ形式
 └── another.txt          ← ファイルを置くだけで有効
@@ -71,7 +71,7 @@ AI より前に出るのは、読みが完全に一致する登録語だけで�
 mkdir -p ~/.local/share/karukan-im/user_dicts
 
 # ダウンロードして配置
-curl -L -o ~/.local/share/karukan-im/user_dicts/nico_dict.txt \
+curl -L -o ~/.local/share/karukatok/user_dicts/nico_dict.txt \
   https://raw.githubusercontent.com/ncaq/dic-nico-intersection-pixiv/master/public/dic-nico-intersection-pixiv-google.txt
 ```
 

@@ -107,7 +107,7 @@ void KarukanState::keyEvent(KeyEvent& keyEvent) {
         {
             auto& inputPanel = ic_->inputPanel();
             Text aux;
-            aux.append("Karukan: Loading model...");
+            aux.append("Karukatok: Loading model...");
             inputPanel.setAuxUp(aux);
             ic_->updatePreedit();
             ic_->updateUserInterface(UserInterfaceComponent::InputPanel);
@@ -123,7 +123,7 @@ void KarukanState::keyEvent(KeyEvent& keyEvent) {
                 inputPanel.setAuxUp(Text());
             } else {
                 Text aux;
-                aux.append("Karukan: Model load failed");
+                aux.append("Karukatok: Model load failed");
                 inputPanel.setAuxUp(aux);
             }
             ic_->updatePreedit();
@@ -295,7 +295,7 @@ void KarukanState::emitPendingCommit() {
 KarukanEngine::KarukanEngine(Instance* instance)
     : instance_(instance),
       factory_([this](InputContext& ic) { return new KarukanState(this, &ic); }) {
-    instance_->inputContextManager().registerProperty("karukanState", &factory_);
+    instance_->inputContextManager().registerProperty("karukatokState", &factory_);
 }
 
 KarukanEngine::~KarukanEngine() = default;

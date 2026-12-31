@@ -9,8 +9,8 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/togatoga/karukan"
-homepage = "https://github.com/togatoga/karukan"
+repository = "https://github.com/nishi2go/karukatok"
+homepage = "https://github.com/nishi2go/karukatok"
 
 [workspace.dependencies]
 # Shared across all 3 crates

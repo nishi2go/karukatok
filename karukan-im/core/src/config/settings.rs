@@ -290,9 +290,9 @@ fn parse_with_defaults(user_content: &str) -> Result<Settings> {
     Ok(base.try_into()?)
 }
 
-/// Get the project directories for karukan-im.
+/// Get the project directories for karukatok.
 fn project_dirs() -> Option<ProjectDirs> {
-    ProjectDirs::from("com", "karukan", "karukan-im")
+    ProjectDirs::from("com", "karukatok", "karukatok")
 }
 
 impl Settings {
@@ -327,14 +327,14 @@ impl Settings {
     /// Get the user dictionary directory path.
     ///
     /// All files in this directory are automatically loaded as user dictionaries.
-    /// Default: `~/.local/share/karukan-im/user_dicts/`
+    /// Default: `~/.local/share/karukatok/user_dicts/`
     pub fn user_dict_dir() -> Option<PathBuf> {
         Self::data_dir().map(|dir| dir.join("user_dicts"))
     }
 
     /// Get the learning cache file path.
     ///
-    /// Default: `~/.local/share/karukan-im/learning.tsv`
+    /// Default: `~/.local/share/karukatok/learning.tsv`
     pub fn learning_file() -> Option<PathBuf> {
         Self::data_dir().map(|dir| dir.join("learning.tsv"))
     }

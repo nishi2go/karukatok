@@ -84,10 +84,10 @@ cmake --install build
 cd karukan-im/macos
 
 make test      # Swift tests (incl. integration tests against a real karukan-imserver)
-make install   # Build, assemble Karukan.app, install to ~/Library/Input Methods (auto-downloads dict.bin if missing and prefetches every configured [models] entry into the HF cache)
+make install   # Build, assemble Karukatok.app, install to ~/Library/Input Methods (auto-downloads dict.bin if missing and prefetches every configured [models] entry into the HF cache)
 ```
 
-First install requires logout/login; afterwards `make install` + `killall KarukanIME` suffices.
+First install requires logout/login; afterwards `make install` + `killall KarukatokIME` suffices.
 
 ### Code Quality
 
@@ -156,7 +156,7 @@ cargo clippy --workspace  # Lint all crates
 - `core/candidate.rs` — Candidate list with pagination support
 - `core/keycode.rs` — Key symbol definitions and key event handling
 - `core/state.rs` — Engine state definitions
-- `config/settings.rs` — User settings (`~/.config/karukan-im/config.toml` on Linux, `~/Library/Application Support/com.karukan.karukan-im/` on macOS)
+- `config/settings.rs` — User settings (`~/.config/karukatok/config.toml` on Linux, `~/Library/Application Support/com.karukatok.karukatok/` on macOS)
 - `server/` — stdio JSON-RPC 2.0 server for the macOS frontend (`protocol.rs` defines the wire format; `bin/karukan-imserver.rs` is the entry point)
 
 ### karukan-fcitx5 (`karukan-im/fcitx5/`)
@@ -185,7 +185,7 @@ Swift/InputMethodKit frontend. All IME state lives in karukan-imserver (spawned 
 
 ## macOS Input Mode Design
 
-`karukan-macos` registers **only the Japanese input mode** (`dev.togatoga.inputmethod.Karukan.Japanese`) in `Info.plist`. There is no Roman/英数 mode inside Karukan — if the user wants to type in Latin script they switch to the OS-level English input source (e.g. via Karabiner). Do not add a Roman mode back; it is intentionally absent.
+`karukan-macos` registers **only the Japanese input mode** (`io.github.nishi2go.inputmethod.Karukatok.Japanese`) in `Info.plist`. There is no Roman/英数 mode inside Karukatok — if the user wants to type in Latin script they switch to the OS-level English input source (e.g. via Karabiner). Do not add a Roman mode back; it is intentionally absent.
 
 The engine-internal `InputMode::Alphabet` (entered via Shift+letter on Linux/fcitx5) is a separate Rust engine concept unrelated to this macOS input mode registration. Do not conflate the two.
 
@@ -220,7 +220,7 @@ The engine-internal `InputMode::Alphabet` (entered via Shift+letter on Linux/fci
 - Date/time conversion is a rewriter with config: `[date]` in config.toml lists phrases (きょう/あした/いま — `reading`, `offset_days`, optional `formats`) whose format strings render at conversion time. `phrases` is an array, so a user config writing it replaces the shipped list wholesale (`merge_toml` merges tables but replaces arrays — extend by copying default.toml's list, drop a phrase by omitting it; the first entry wins on a duplicated reading). Tokens are zero-padded (`{YEAR}/{MONTH}/{DATE}` → `2026/09/06`); `:bare` unpads (`9月`), `:kanji` renders kanji numerals — the year digit-by-digit (`二〇二六`), the rest read-style (`十六`), era year 1 as `元`. A format with an unknown token, or `{ERA}` before 明治, is skipped rather than shown broken; a phrase without its own `formats` shares the `[date]` list, so the shipped date phrases are one line each. `DateRewriter` is the only rewriter carrying config and the only clock-reading one — rendering lives in `candidates_at(reading, now)` so tests pin the clock — which is why it sits beside the chain (`Converters::date`, built in `with_config`) instead of in it: its candidates keep their own `CandidateSource::Date` (📅, no cycle stop — they head the Ctrl+R rewriter view and sit above the width variants in the mixed tail), and that source is what marks them non-learnable (`is_learnable`, checked at both commit paths). A committed date is never recorded: recorded once, yesterday's date would head every later きょう conversion at learning priority. User-facing doc: `docs/date.md`
 - Version: the root `Cargo.toml`'s `[workspace.package] version` is the only one; every crate inherits it, the fcitx5 CMake parses it into `project()` and the generated addon conf (`Version=`, what fcitx5-diagnose shows), and the macOS Makefile writes it into the bundle's `CFBundleShortVersionString`. The build itself is named by `karukan_engine::VERSION` (see `build.rs`), which reaches the user as the ばーじょん candidate (`CandidateSource::Version`, non-learnable like the dates, since a recorded version would outlive the next upgrade), the init log line, `--version` on every binary, and `engine_version` in the JSON-RPC `init` result (optional on the Swift side, so protocol_version stays)
 - Commands: settings switched by typing their name instead of a key chord, so no chord is taken from the application (a terminal pastes with Ctrl+Shift+V). Converting the setting's reading (`command.rs`, `Command::for_reading`: でばっぐもーど / でばっくもーど → verbose) inserts a 【…をオン】/【…をオフ】 candidate second in the mixed list, after the plain conversion so writing the word itself is unchanged (inserted in `to_conversion_candidate_list`, so a list rebuilt in place by Ctrl+Backspace keeps it). Its source is `CandidateSource::Command`, non-learnable and without a filter-cycle stop; committing it — Enter or Ctrl+digit (`run_selected_command`, checked first in both commit paths) — flips the setting, ends the composition without a commit, and reports the new state on the aux line inside an empty candidate list rather than a hidden one, since the macOS panel is what draws the aux line. The frontends' focus-out commit (`commit()`) types nothing for a selected command and leaves the setting as it was, since no confirmation could be seen. In the Conversion state Ctrl+Shift+V is consumed like every other unbound chord
-- Data files (system dictionary `dict.bin`, user dictionaries `user_dicts/`, learning cache `learning.tsv`) live in the data directory: `~/.local/share/karukan-im/` on Linux, `~/Library/Application Support/com.karukan.karukan-im/` on macOS; a prebuilt `dict.tgz` is published on GitHub releases
+- Data files (system dictionary `dict.bin`, user dictionaries `user_dicts/`, learning cache `learning.tsv`) live in the data directory: `~/.local/share/karukatok/` on Linux, `~/Library/Application Support/com.karukatok.karukatok/` on macOS; a prebuilt `dict.tgz` is published on GitHub releases
 - Learning cache is persisted as TSV (`learning.tsv` in the data directory); saved on deactivate and engine free, not on every commit
 - Learning score uses recency-weighted formula (mozc-inspired): `recency * 10.0 + ln(1 + frequency)`; eviction removes lowest-score entries when over `max_entries` (default: 10,000)
 

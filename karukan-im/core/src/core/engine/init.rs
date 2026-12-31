@@ -78,7 +78,7 @@ impl InputMethodEngine {
     /// has: romaji conversion, dictionaries, learning cache, rewriters.
     pub fn init_from_settings(&mut self, settings: &Settings) -> Result<()> {
         tracing::info!(
-            "Karukan {} init: model={:?}, light_model={:?}, strategy={:?}",
+            "Karukatok {} init: model={:?}, light_model={:?}, strategy={:?}",
             karukan_engine::VERSION,
             settings.conversion.model,
             settings.conversion.light_model,
@@ -138,7 +138,7 @@ impl InputMethodEngine {
         let (tx, rx) = mpsc::channel();
         self.model_loading = Some(rx);
         let spawned = std::thread::Builder::new()
-            .name("karukan-model-load".to_string())
+            .name("karukatok-model-load".to_string())
             .spawn(move || {
                 match load_converters(main, light, n_threads) {
                     // A dead receiver just means the engine was dropped.
@@ -167,7 +167,7 @@ impl InputMethodEngine {
                 self.converters.kanji = Some(loaded.kanji);
                 self.converters.light_kanji = loaded.light_kanji;
                 self.model_loading = None;
-                tracing::info!("Karukan init complete: {}", self.model_name());
+                tracing::info!("Karukatok init complete: {}", self.model_name());
             }
             Err(mpsc::TryRecvError::Empty) => {}
             Err(mpsc::TryRecvError::Disconnected) => {
@@ -212,7 +212,7 @@ impl InputMethodEngine {
 
     /// Initialize the learning cache from disk.
     ///
-    /// Loads `~/.local/share/karukan-im/learning.tsv` if it exists.
+    /// Loads `~/.local/share/karukatok/learning.tsv` if it exists.
     /// If the file doesn't exist, creates an empty in-memory cache.
     /// `config.max_surface_chars` caps the surface length `record` accepts;
     /// entries already on disk are loaded regardless (they can be removed
@@ -255,7 +255,7 @@ impl InputMethodEngine {
     /// (auto-detects KRKN binary or Mozc TSV). Files are loaded in sorted
     /// order; earlier files have higher priority after merging.
     ///
-    /// Default directory: `~/.local/share/karukan-im/user_dicts/`
+    /// Default directory: `~/.local/share/karukatok/user_dicts/`
     pub fn init_user_dictionaries(&mut self) {
         if self.dicts.user.is_some() {
             return;

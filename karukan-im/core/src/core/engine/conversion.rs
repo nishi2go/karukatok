@@ -598,14 +598,14 @@ impl InputMethodEngine {
         self.converters.date.rewrite(reading)
     }
 
-    /// `Karukan-0.1.0+g1396bb2` for ばーじょん, so a bug report can name
+    /// `Karukatok-0.1.0+g1396bb2` for ばーじょん, so a bug report can name
     /// the exact build by typing it. None in emoji mode, like the dates.
     pub(super) fn version_variants(&self, reading: &str) -> Vec<RewriteOutput> {
         if self.mode.current() == InputMode::Emoji || !VERSION_READINGS.contains(&reading) {
             return Vec::new();
         }
         vec![(
-            format!("Karukan-{}", karukan_engine::VERSION),
+            format!("Karukatok-{}", karukan_engine::VERSION),
             Some("バージョン".to_string()),
         )]
     }

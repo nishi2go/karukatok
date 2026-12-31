@@ -1,7 +1,7 @@
 [Addon]
-Name=Karukan
+Name=Karukatok
 Category=InputMethod
-Library=karukan
+Library=karukatok
 Type=SharedLibrary
 OnDemand=True
 Configurable=True

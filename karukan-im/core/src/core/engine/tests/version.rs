@@ -15,7 +15,7 @@ fn version_engine(reading: &str) -> InputMethodEngine {
 }
 
 fn version_text() -> String {
-    format!("Karukan-{}", karukan_engine::VERSION)
+    format!("Karukatok-{}", karukan_engine::VERSION)
 }
 
 #[test]

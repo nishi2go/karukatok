@@ -1,12 +1,12 @@
 <div align="center">
-  <img src="icon.png" width="128" alt="karukan" />
-  <h1>Karukan (ATOK風カスタマイズ版)</h1>
+  <img src="icon.png" width="128" alt="karukatok" />
+  <h1>Karukatok</h1>
   <p>ニューラルかな漢字変換エンジン Karukan をベースに、候補選択・部分確定の使用感を ATOK に近づけた日本語入力システム（Linux・macOS）</p>
 
-  [![CI (engine)](https://github.com/togatoga/karukan/actions/workflows/karukan-engine-ci.yml/badge.svg)](https://github.com/togatoga/karukan/actions/workflows/karukan-engine-ci.yml)
-  [![CI (im)](https://github.com/togatoga/karukan/actions/workflows/karukan-im-ci.yml/badge.svg)](https://github.com/togatoga/karukan/actions/workflows/karukan-im-ci.yml)
-  [![CI (fcitx5)](https://github.com/togatoga/karukan/actions/workflows/karukan-fcitx5-ci.yml/badge.svg)](https://github.com/togatoga/karukan/actions/workflows/karukan-fcitx5-ci.yml)
-  [![CI (macos)](https://github.com/togatoga/karukan/actions/workflows/karukan-macos-ci.yml/badge.svg)](https://github.com/togatoga/karukan/actions/workflows/karukan-macos-ci.yml)
+  [![CI (engine)](https://github.com/nishi2go/karukatok/actions/workflows/karukan-engine-ci.yml/badge.svg)](https://github.com/nishi2go/karukatok/actions/workflows/karukan-engine-ci.yml)
+  [![CI (im)](https://github.com/nishi2go/karukatok/actions/workflows/karukan-im-ci.yml/badge.svg)](https://github.com/nishi2go/karukatok/actions/workflows/karukan-im-ci.yml)
+  [![CI (fcitx5)](https://github.com/nishi2go/karukatok/actions/workflows/karukan-fcitx5-ci.yml/badge.svg)](https://github.com/nishi2go/karukatok/actions/workflows/karukan-fcitx5-ci.yml)
+  [![CI (macos)](https://github.com/nishi2go/karukatok/actions/workflows/karukan-macos-ci.yml/badge.svg)](https://github.com/nishi2go/karukatok/actions/workflows/karukan-macos-ci.yml)
   [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-MIT)
 </div>
 
@@ -52,14 +52,14 @@ IME本体(コアエンジン + 各プラットフォームのフロントエン�
 
 - **Linux (fcitx5)**: [karukan-fcitx5 の README](karukan-im/fcitx5/README.md#install) を参照
 - **macOS**: [karukan-macos の README](karukan-im/macos/README.md) を参照
-- **システム辞書**: 語彙補完のため [システム辞書の導入](docs/dictionary.md)（`~/.local/share/karukan-im/dict.bin`）を推奨
+- **システム辞書**: 語彙補完のため [システム辞書の導入](docs/dictionary.md)（`~/.local/share/karukatok/dict.bin`）を推奨
 
 ## バージョンの確認
 
 「ばーじょん」と入力して変換すると、動いているビルドのバージョンが候補に出ます。不具合を報告するときは、これを確定して貼ってください。
 
 ```
-ばーじょん → Karukan-0.1.0+g1396bb2
+ばーじょん → Karukatok-0.1.0+g1396bb2
 ```
 
 `+g` の後ろはビルド元のコミットです。パッケージで入れた場合は、パッケージ作成者が付けたバージョンが出ます。確定しても学習履歴には記録されません。

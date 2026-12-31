@@ -77,4 +77,4 @@ phrases = [
 
 ## 設定の反映
 
-設定変更後は fcitx5 の再起動（macOS は `killall KarukanIME`）で反映されます。
+設定変更後は fcitx5 の再起動（macOS は `killall KarukatokIME`）で反映されます。

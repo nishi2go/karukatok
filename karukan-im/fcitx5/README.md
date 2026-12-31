@@ -68,24 +68,24 @@ cmake --install build
 mkdir -p ~/.config/environment.d
 SYSTEM_FCITX5_DIR=$(pkg-config --variable=libdir Fcitx5Core)/fcitx5
 echo "FCITX_ADDON_DIRS=$HOME/.local/lib/fcitx5:$SYSTEM_FCITX5_DIR" \
-    > ~/.config/environment.d/fcitx5-karukan.conf
+    > ~/.config/environment.d/fcitx5-karukatok.conf
 ```
 
 > [!IMPORTANT]
 > `FCITX_ADDON_DIRS` にはローカルパスとシステムパスの両方を含める必要があります。システムパスが欠けると fcitx5 の標準アドオン（wayland、classicui 等）が見つからなくなります。
 
-設定後、ログアウトして再ログインしてください。再ログイン後、fcitx5 のログに `Loaded addon karukan` が表示されることを確認してください:
+設定後、ログアウトして再ログインしてください。再ログイン後、fcitx5 のログに `Loaded addon karukatok` が表示されることを確認してください:
 
 ```bash
 fcitx5 -r -d
 ```
 
 ```
-I2026-02-24 22:57:54.252982 addonmanager.cpp:195] Loaded addon karukan
+I2026-02-24 22:57:54.252982 addonmanager.cpp:195] Loaded addon karukatok
 ```
 
 > [!WARNING]
-> 以前のバージョンで `install-local.sh` を使用した場合、`~/.config/environment.d/fcitx5-karukan.conf` にシステムパスを含まない `FCITX_ADDON_DIRS`（例: `FCITX_ADDON_DIRS=/home/user/.local/lib/fcitx5`）が設定されている可能性があります。このファイルが残っていると fcitx5 のシステムアドオンが見つからなくなります:
+> 以前のバージョンで `install-local.sh` を使用した場合、`~/.config/environment.d/fcitx5-karukatok.conf` にシステムパスを含まない `FCITX_ADDON_DIRS`（例: `FCITX_ADDON_DIRS=/home/user/.local/lib/fcitx5`）が設定されている可能性があります。このファイルが残っていると fcitx5 のシステムアドオンが見つからなくなります:
 >
 > ```
 > E addonloader.cpp:32] Could not locate library libwayland.so for addon wayland.
@@ -95,20 +95,20 @@ I2026-02-24 22:57:54.252982 addonmanager.cpp:195] Loaded addon karukan
 > この場合はファイルを削除した上でログアウト（または再起動）してください:
 >
 > ```bash
-> rm ~/.config/environment.d/fcitx5-karukan.conf
+> rm ~/.config/environment.d/fcitx5-karukatok.conf
 > ```
 
-インストール後、fcitx5-configtool（Fcitx Configuration）を開き、右側の「Available Input Method」で「karukan」を検索して「Karukan」を左側に追加してください。
+インストール後、fcitx5-configtool（Fcitx Configuration）を開き、右側の「Available Input Method」で「karukatok」を検索して「Karukatok」を左側に追加してください。
 
 ![Available Input Methodで「karukan」を検索](images/fcitx5-search-karukan.png)
 
-![Karukanを追加した状態](images/fcitx5-karukan-added.png)
+![Karukatokを追加した状態](images/fcitx5-karukan-added.png)
 
 > [!NOTE]
 > 初回起動時にHuggingFaceからGGUFモデル（GGUF + tokenizer）をバックグラウンドで自動ダウンロードします。ダウンロード中はfcitx5のログに以下のような進捗が表示されます:
 >
 > ```
-> I2026-02-24 23:12:12.651828 addonmanager.cpp:195] Loaded addon karukan
+> I2026-02-24 23:12:12.651828 addonmanager.cpp:195] Loaded addon karukatok
 > jinen-v2-small-Q5_K_M.gguf [00:00:05] [████████████████████████] 77.36 MiB/77.36 MiB 7.89 MiB/s (0s)
 > tokenizer.json [00:00:00] [████████████████████████████████] 1.95 MiB/1.95 MiB 6.45 MiB/s (0s)
 > jinen-v2-xsmall-Q5_K_M.gguf [00:00:02] [████████████████████████] 26.95 MiB/26.95 MiB 9.15 MiB/s (0s)
@@ -119,8 +119,8 @@ I2026-02-24 22:57:54.252982 addonmanager.cpp:195] Loaded addon karukan
 
 ### システム辞書とATOK風キーマップ
 
-- **システム辞書**: 語彙補完（特に短い文節・推測候補）のため、[システム辞書の導入](../../docs/dictionary.md) を参照し `dict.tgz` の `dict.bin` を `~/.local/share/karukan-im/dict.bin` に配置することを推奨します。
-- **ATOK風キーマップ**: `~/.config/karukan-im/config.toml` に `[input] keymap = "atok"` を設定すると、文節伸縮・部分確定・`1〜9` 直接選択・推測候補フォーカスが有効になります。詳細は [設定](../../docs/configuration.md#キーマップinput) と [キーバインド一覧](../../docs/key-bindings.md#atok風キーマップinput-keymap--atok) を参照してください。
+- **システム辞書**: 語彙補完（特に短い文節・推測候補）のため、[システム辞書の導入](../../docs/dictionary.md) を参照し `dict.tgz` の `dict.bin` を `~/.local/share/karukatok/dict.bin` に配置することを推奨します。
+- **ATOK風キーマップ**: `~/.config/karukatok/config.toml` に `[input] keymap = "atok"` を設定すると、文節伸縮・部分確定・`1〜9` 直接選択・推測候補フォーカスが有効になります。詳細は [設定](../../docs/configuration.md#キーマップinput) と [キーバインド一覧](../../docs/key-bindings.md#atok風キーマップinput-keymap--atok) を参照してください。
 
 > [!TIP]
 > **KDE Plasma (Wayland) での再起動について**: `kwin_wayland` が仮想キーボードとして `fcitx5` を管理している環境では、ターミナルから直接 `fcitx5 -r` を実行すると KWin から引き継がれた `WAYLAND_SOCKET` が失われます。アドオンや設定を反映する際は、KDE システム設定で仮想キーボードを再選択するか、`kwriteconfig6 --file kwinrc --group Wayland --key InputMethod --notify` で切り替えて KWin 経由で再起動してください。

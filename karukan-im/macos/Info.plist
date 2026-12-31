@@ -5,17 +5,17 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>KarukanIME</string>
+    <string>KarukatokIME</string>
     <key>CFBundleDisplayName</key>
-    <string>Karukan</string>
+    <string>Karukatok</string>
     <key>CFBundleName</key>
-    <string>Karukan</string>
+    <string>Karukatok</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.togatoga.inputmethod.Karukan</string>
+    <string>io.github.nishi2go.inputmethod.Karukatok</string>
     <key>CFBundleIconFile</key>
     <string>karukan.icns</string>
     <key>CFBundleShortVersionString</key>
@@ -29,7 +29,7 @@
     <true/>
 
     <key>InputMethodConnectionName</key>
-    <string>dev.togatoga.inputmethod.Karukan_Connection</string>
+    <string>io.github.nishi2go.inputmethod.Karukatok_Connection</string>
     <key>InputMethodServerControllerClass</key>
     <string>KarukanInputController</string>
 
@@ -45,10 +45,10 @@
       <key>tsInputModeListKey</key>
       <dict>
 
-        <key>dev.togatoga.inputmethod.Karukan.Japanese</key>
+        <key>io.github.nishi2go.inputmethod.Karukatok.Japanese</key>
         <dict>
           <key>TISInputSourceID</key>
-          <string>dev.togatoga.inputmethod.Karukan.Japanese</string>
+          <string>io.github.nishi2go.inputmethod.Karukatok.Japanese</string>
           <key>TISIntendedLanguage</key>
           <string>ja</string>
           <key>tsInputModeScriptKey</key>
@@ -71,7 +71,7 @@
 
       <key>tsVisibleInputModeOrderedArrayKey</key>
       <array>
-        <string>dev.togatoga.inputmethod.Karukan.Japanese</string>
+        <string>io.github.nishi2go.inputmethod.Karukatok.Japanese</string>
       </array>
     </dict>
 

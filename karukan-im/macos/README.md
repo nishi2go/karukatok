@@ -1,6 +1,6 @@
 # karukan-macos
 
-macOS向けKarukan日本語入力(InputMethodKit + Swift)。
+macOS向けKarukatok日本語入力(InputMethodKit + Swift)。
 
 ## アーキテクチャ
 
@@ -15,7 +15,7 @@ Rust側(`karukan-im`)にあり、Swift側はInputMethodKitとの橋渡しに徹�
 │ ・preedit / 候補ウィンドウ描画 │                            │ ・llama.cpp推論・辞書・学習 │
 │ ・子プロセス管理・自動再起動   │                            │                             │
 └───────────────────────────────┘                            └─────────────────────────────┘
-        どちらも Karukan.app バンドル内 (Contents/MacOS/)
+        どちらも Karukatok.app バンドル内 (Contents/MacOS/)
 ```
 
 - プロトコル定義: `karukan-im/core/src/server/protocol.rs`(Rust側が正)と
@@ -44,8 +44,8 @@ make install
 その後、以下の手順で利用できます:
 
 1. macOSからログアウトし、再ログイン(macOSが新しいIMEを認識するために必要)
-2. 「システム設定」>「キーボード」>「入力ソース」を編集 >「+」ボタン>「日本語」> **Karukan** を追加
-3. メニューバーの入力メニューからKarukanを選択
+2. 「システム設定」>「キーボード」>「入力ソース」を編集 >「+」ボタン>「日本語」> **Karukatok** を追加
+3. メニューバーの入力メニューからKarukatokを選択
 
 > **Note:** `make install` 実行時に変換モデル(設定の `[models]` に定義された全モデル)を
 > Hugging Faceからダウンロードしてキャッシュ(`~/.cache/huggingface/`)に配置します。
@@ -60,11 +60,11 @@ make install
 
 ```bash
 make install
-killall KarukanIME  # 次にテキストフィールドへフォーカスした時に自動で再起動
+killall KarukatokIME  # 次にテキストフィールドへフォーカスした時に自動で再起動
 ```
 
 ただし**コード以外のメタデータ**(メニューアイコン、入力モード名、Info.plistの
-入力モード定義)はmacOS側にキャッシュされるため、`killall KarukanIME` では反映され
+入力モード定義)はmacOS側にキャッシュされるため、`killall KarukatokIME` では反映され
 ないことがあります。その場合は次のいずれかで反映されます:
 
 ```bash
@@ -72,7 +72,7 @@ killall KarukanIME  # 次にテキストフィールドへフォーカスした�
 killall TextInputMenuAgent
 ```
 
-- それでも反映されない場合: システム設定 → 入力ソースからKarukanを削除 → 再追加
+- それでも反映されない場合: システム設定 → 入力ソースからKarukatokを削除 → 再追加
 - 最終手段: ログアウト → ログイン
 
 ### テスト
@@ -87,7 +87,7 @@ make test
 モデル推論だけでは語彙が限られるため、システム辞書の併用を強く推奨します。
 `make install` 実行時に、辞書が未インストールであればGitHubリリースのビルド済み辞書
 (`dict.tgz`)を自動でダウンロードして配置します。既に
-`~/Library/Application Support/com.karukan.karukan-im/dict.bin` がある場合は
+`~/Library/Application Support/com.karukatok.karukatok/dict.bin` がある場合は
 何もしません(自前ビルドの辞書が上書きされることはありません)。
 
 手動でインストールする場合:
@@ -95,9 +95,9 @@ make test
 ```bash
 curl -LO https://github.com/togatoga/karukan/releases/latest/download/dict.tgz
 tar xzf dict.tgz
-mkdir -p ~/Library/"Application Support"/com.karukan.karukan-im
-cp dict.bin ~/Library/"Application Support"/com.karukan.karukan-im/
-killall KarukanIME  # 起動中の場合は再起動して反映
+mkdir -p ~/Library/"Application Support"/com.karukatok.karukatok
+cp dict.bin ~/Library/"Application Support"/com.karukatok.karukatok/
+killall KarukatokIME  # 起動中の場合は再起動して反映
 ```
 
 辞書を自分でビルドする場合は [karukan-cli の README](../../karukan-cli/README.md) を参照してください。
@@ -110,10 +110,10 @@ killall KarukanIME  # 起動中の場合は再起動して反映
 
 `directories`クレートのmacOS既定パスを使用します:
 
-- 設定: `~/Library/Application Support/com.karukan.karukan-im/config.toml`
-- システム辞書: `~/Library/Application Support/com.karukan.karukan-im/dict.bin`
-- ユーザー辞書: `~/Library/Application Support/com.karukan.karukan-im/user_dicts/`
-- 学習データ: `~/Library/Application Support/com.karukan.karukan-im/learning.tsv`
+- 設定: `~/Library/Application Support/com.karukatok.karukatok/config.toml`
+- システム辞書: `~/Library/Application Support/com.karukatok.karukatok/dict.bin`
+- ユーザー辞書: `~/Library/Application Support/com.karukatok.karukatok/user_dicts/`
+- 学習データ: `~/Library/Application Support/com.karukatok.karukatok/learning.tsv`
 
 設定項目は [docs/configuration.md](../../docs/configuration.md) を、辞書は [docs/dictionary.md](../../docs/dictionary.md) を参照してください。
 

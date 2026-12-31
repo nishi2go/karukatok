@@ -21,7 +21,7 @@ pub extern "C" fn karukan_engine_init(engine: *mut KarukanEngine) -> c_int {
     match engine.engine.init_from_settings(&engine.settings) {
         Ok(()) => 0,
         Err(e) => {
-            tracing::error!("Karukan init failed: {:#}", e);
+            tracing::error!("Karukatok init failed: {:#}", e);
             -1
         }
     }

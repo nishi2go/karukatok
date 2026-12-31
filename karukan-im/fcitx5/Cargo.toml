@@ -2,7 +2,7 @@
 name = "karukan-fcitx5"
 version.workspace = true
 edition.workspace = true
-description = "fcitx5 addon for the Karukan Japanese IME (Linux)"
+description = "fcitx5 addon for the Karukatok Japanese IME (Linux)"
 license.workspace = true
 authors = ["togatoga"]
 repository.workspace = true
@@ -11,7 +11,7 @@ keywords = ["japanese", "ime", "fcitx5", "input-method"]
 categories = ["text-processing", "internationalization"]
 
 [lib]
-name = "karukan_fcitx5"
+name = "karukatok_fcitx5"
 crate-type = ["cdylib"]
 
 [dependencies]
