@@ -143,7 +143,7 @@ fn ctrl_delete_removes_prefix_twins_so_surface_does_not_resurface() {
     // single deduped row; deleting it must clear both, or the twin under the
     // longer reading pops back on the next conversion of the same input.
     let mut engine = engine_with_learned("あい", "藍");
-    engine.learning.as_mut().unwrap().record("あいさ", "藍");
+    engine.learning.as_ref().unwrap().record("あいさ", "藍");
 
     engine.process_key(&press('a'));
     engine.process_key(&press('i'));
@@ -226,7 +226,7 @@ fn init_learning_cache_applies_configured_surface_cap() {
             max_surface_chars: 5,
         },
     );
-    let cache = engine.learning.as_mut().expect("learning enabled");
+    let cache = engine.learning.as_ref().expect("learning enabled");
 
     let before = cache.entry_count();
     cache.record("__karukan_seam_test__", &"漢".repeat(6));
@@ -464,4 +464,45 @@ fn space_key_keeps_learning_in_composing() {
         "Space must surface learned `藍`, got {:?}",
         texts,
     );
+}
+
+#[test]
+fn shared_learning_cache_syncs_across_engines_and_preserves_entries_on_save() {
+    // Two engines initialized via init_learning_cache share one underlying cache.
+    let mut e1 = InputMethodEngine::new();
+    let mut e2 = InputMethodEngine::new();
+    e1.init_learning_cache(true, LearningConfig::default());
+    e2.init_learning_cache(true, LearningConfig::default());
+
+    e1.learning
+        .as_ref()
+        .unwrap()
+        .record("__shared_sync_test__", "共有テスト");
+    assert_eq!(
+        e2.learning
+            .as_ref()
+            .unwrap()
+            .lookup("__shared_sync_test__")
+            .first()
+            .map(|(s, _)| s.as_str()),
+        Some("共有テスト")
+    );
+    // Clean up test entry from process-global cache so it never leaks into other tests.
+    e2.learning
+        .as_ref()
+        .unwrap()
+        .remove_suggestion("__shared_sync_test__", "共有テスト");
+
+    // Two handles sharing a SharedLearningCache save atomically without losing either's writes.
+    let tmp = tempfile::NamedTempFile::new().unwrap();
+    let shared_a = SharedLearningCache::new(LearningCache::new(LearningConfig::default()));
+    let shared_b = shared_a.clone();
+    shared_a.record("ほんしけん", "本試験");
+    shared_b.record("ぜんもんせいかい", "全問正解");
+    assert!(shared_a.save_if_dirty(tmp.path()).unwrap());
+    assert!(!shared_b.save_if_dirty(tmp.path()).unwrap());
+
+    let loaded = LearningCache::load(tmp.path(), LearningConfig::default()).unwrap();
+    assert_eq!(loaded.lookup("ほんしけん")[0].0, "本試験");
+    assert_eq!(loaded.lookup("ぜんもんせいかい")[0].0, "全問正解");
 }

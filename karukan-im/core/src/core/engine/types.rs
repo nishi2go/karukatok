@@ -265,9 +265,74 @@ impl ModeState {
 pub(in crate::core) struct ComposingChunk {
     /// Hiragana reading for this chunk (≤ N chars).
     pub reading: String,
-    /// Model conversion of `reading` — this chunk's slice of the live preedit.
+    /// Model or learning conversion of `reading` — this chunk's slice of the live preedit.
     /// Falls back to `reading` when the model yields nothing.
     pub converted: String,
+    /// Whether `converted` came from an exact learning cache hit (kept at the
+    /// user-committed width without re-folding via `settle_text`).
+    pub from_learning: bool,
+}
+
+/// Thread-safe shared handle to a [`karukan_engine::LearningCache`].
+///
+/// Shared across all `InputMethodEngine` instances in a process (via
+/// `init_learning_cache`) so every window/input context sees newly learned
+/// words immediately and focus-out saves never clobber another window's
+/// entries; tests construct isolated instances with [`Self::new`].
+#[derive(Debug, Clone)]
+pub(in crate::core) struct SharedLearningCache(
+    std::sync::Arc<std::sync::Mutex<karukan_engine::LearningCache>>,
+);
+
+impl SharedLearningCache {
+    pub fn new(cache: karukan_engine::LearningCache) -> Self {
+        Self(std::sync::Arc::new(std::sync::Mutex::new(cache)))
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, karukan_engine::LearningCache> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn set_config(&self, config: karukan_engine::LearningConfig) {
+        self.lock().set_config(config);
+    }
+
+    pub fn record(&self, reading: &str, surface: &str) {
+        self.lock().record(reading, surface);
+    }
+
+    pub fn remove_suggestion(&self, reading: &str, surface: &str) -> bool {
+        self.lock().remove_suggestion(reading, surface)
+    }
+
+    pub fn lookup(&self, reading: &str) -> Vec<(String, f64)> {
+        self.lock().lookup(reading)
+    }
+
+    pub fn prefix_lookup(&self, prefix: &str) -> Vec<(String, String, f64)> {
+        self.lock().prefix_lookup(prefix)
+    }
+
+    pub fn surface_scores<'a>(
+        &self,
+        surfaces: impl IntoIterator<Item = &'a str>,
+    ) -> std::collections::HashMap<String, f64> {
+        self.lock().surface_scores(surfaces)
+    }
+
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn entry_count(&self) -> usize {
+        self.lock().entry_count()
+    }
+
+    pub fn save_if_dirty(&self, path: &std::path::Path) -> anyhow::Result<bool> {
+        let mut guard = self.lock();
+        if !guard.is_dirty() {
+            return Ok(false);
+        }
+        guard.save(path)?;
+        Ok(true)
+    }
 }
 
 /// Live conversion state. The displayed text itself is not stored: it is

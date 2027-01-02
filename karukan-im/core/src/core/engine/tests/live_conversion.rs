@@ -531,3 +531,23 @@ fn test_trailing_n_commits_and_converts_as_shown() {
         .and_then(|l| l.candidates().first().cloned());
     assert_eq!(head.map(|c| c.text).as_deref(), Some("日本"));
 }
+
+#[test]
+fn test_live_conversion_preedit_prefers_exact_learning_over_model() {
+    let mut engine = make_live_conversion_engine();
+    let mut cache = LearningCache::new(LearningConfig::default());
+    cache.record("ぜんもんせいかい", "全問正解");
+    engine.learning = Some(SharedLearningCache::new(cache));
+    seed_model_cache(&mut engine, "ゼンモンセイカイ", "", &["全問精解"]);
+
+    assert_eq!(type_and_show(&mut engine, "zenmonseikai"), "全問正解");
+    let result = engine.process_key(&press_key(Keysym::RETURN));
+    assert!(
+        result
+            .actions
+            .iter()
+            .any(|a| matches!(a, EngineAction::Commit(t) if t == "全問正解")),
+        "{:?}",
+        result.actions
+    );
+}

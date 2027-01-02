@@ -171,7 +171,7 @@ pub struct InputMethodEngine {
     /// Dictionaries (system, user)
     dicts: Dictionaries,
     /// Learning cache (user conversion history)
-    learning: Option<LearningCache>,
+    learning: Option<SharedLearningCache>,
     /// Receiver for the background model-loading thread: model resolution
     /// can block on the network, so it never runs on the key-event thread.
     /// Drained by `poll_loaded_models` at the top of `process_key`; until
@@ -783,14 +783,13 @@ impl InputMethodEngine {
 
     /// Save the learning cache to disk if it has unsaved changes.
     pub fn save_learning(&mut self) {
-        if let Some(cache) = &mut self.learning
-            && cache.is_dirty()
+        if let Some(cache) = &self.learning
             && let Some(path) = Settings::learning_file()
         {
-            if let Err(e) = cache.save(&path) {
-                debug!("Failed to save learning cache: {}", e);
-            } else {
-                debug!("Learning cache saved to {:?}", path);
+            match cache.save_if_dirty(&path) {
+                Ok(true) => debug!("Learning cache saved to {:?}", path),
+                Ok(false) => {}
+                Err(e) => debug!("Failed to save learning cache: {}", e),
             }
         }
     }

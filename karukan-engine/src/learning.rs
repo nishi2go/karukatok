@@ -75,6 +75,12 @@ impl LearningCache {
         }
     }
 
+    /// Update size limits (e.g. when settings are re-applied to a shared cache).
+    pub fn set_config(&mut self, config: LearningConfig) {
+        self.max_entries = config.max_entries;
+        self.max_surface_chars = config.max_surface_chars;
+    }
+
     /// Record a user selection. Increments frequency and updates last_access.
     ///
     /// Surfaces longer than `max_surface_chars` are skipped; see
@@ -216,7 +222,7 @@ impl LearningCache {
         Ok(cache)
     }
 
-    /// Save the cache to a TSV file, evicting low-score entries if over capacity.
+    /// Save the cache to a TSV file atomically, evicting low-score entries if over capacity.
     pub fn save(&mut self, path: &Path) -> anyhow::Result<()> {
         self.evict();
 
@@ -224,27 +230,44 @@ impl LearningCache {
             std::fs::create_dir_all(parent)?;
         }
 
-        let file = std::fs::File::create(path)?;
-        let mut writer = std::io::BufWriter::new(file);
-        writeln!(writer, "# karukan learning cache v1")?;
+        let file_name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("learning.tsv");
+        let tmp_path = path.with_file_name(format!(".{file_name}.tmp.{}", std::process::id()));
 
-        // Sort readings for deterministic output
-        let mut readings: Vec<&String> = self.entries.keys().collect();
-        readings.sort();
+        let write_result = (|| -> anyhow::Result<()> {
+            let file = std::fs::File::create(&tmp_path)?;
+            let mut writer = std::io::BufWriter::new(file);
+            writeln!(writer, "# karukan learning cache v1")?;
 
-        for reading in readings {
-            if let Some(entries) = self.entries.get(reading) {
-                for entry in entries {
-                    writeln!(
-                        writer,
-                        "{}\t{}\t{}\t{}",
-                        reading, entry.surface, entry.frequency, entry.last_access
-                    )?;
+            // Sort readings for deterministic output
+            let mut readings: Vec<&String> = self.entries.keys().collect();
+            readings.sort();
+
+            for reading in readings {
+                if let Some(entries) = self.entries.get(reading) {
+                    for entry in entries {
+                        writeln!(
+                            writer,
+                            "{}\t{}\t{}\t{}",
+                            reading, entry.surface, entry.frequency, entry.last_access
+                        )?;
+                    }
                 }
             }
+
+            writer.flush()?;
+            drop(writer);
+            std::fs::rename(&tmp_path, path)?;
+            Ok(())
+        })();
+
+        if let Err(err) = write_result {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(err);
         }
 
-        writer.flush()?;
         self.dirty = false;
         Ok(())
     }

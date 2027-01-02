@@ -251,7 +251,7 @@ fn test_atok_prefix_learning_does_not_duplicate_on_resized_segment() {
     let mut engine = atok_engine();
     let mut cache = LearningCache::new(LearningConfig::default());
     cache.record("きょうはいいてんき", "今日はいい天気");
-    engine.learning = Some(cache);
+    engine.learning = Some(SharedLearningCache::new(cache));
     engine.dicts.system = Some(std::sync::Arc::new(dict_from_json(
         r#"[{"reading":"きょうは","candidates":[{"surface":"今日は","score":1.0}]}]"#,
     )));
@@ -313,7 +313,7 @@ fn test_atok_composing_suggestion_focus_and_commit() {
     let mut cache = LearningCache::new(LearningConfig::default());
     cache.record("わせだ", "早稲田");
     cache.record("わせだだいがく", "早稲田大学");
-    engine.learning = Some(cache);
+    engine.learning = Some(SharedLearningCache::new(cache));
 
     type_keys(&mut engine, "wase");
     assert!(matches!(engine.state(), InputState::Composing { .. }));
@@ -419,4 +419,99 @@ fn test_atok_live_conversion_first_space_opens_candidates() {
     let r_off2 = engine.process_key(&press_key(Keysym::SPACE));
     assert!(has_show_candidates(&r_off2));
     assert_eq!(engine.candidates().unwrap().selected_text(), Some("藍"));
+}
+
+#[test]
+fn test_atok_multi_segment_commit_learns_combined_phrase_for_live_preedit() {
+    let mut engine = InputMethodEngine::with_config(EngineConfig {
+        keymap: KeymapStyle::Atok,
+        live_conversion: true,
+        ..EngineConfig::default()
+    });
+    engine.learning = Some(SharedLearningCache::new(LearningCache::new(
+        LearningConfig::default(),
+    )));
+    seed_model_cache(&mut engine, "ゼンモンセイカイ", "", &["全問精解"]);
+    engine.dicts.system = Some(std::sync::Arc::new(dict_from_json(
+        r#"[
+            {"reading":"ぜんもん","candidates":[{"surface":"全問","score":1.0}]},
+            {"reading":"せいかい","candidates":[{"surface":"正解","score":1.0}]}
+        ]"#,
+    )));
+
+    type_keys(&mut engine, "zenmonseikai");
+    assert_eq!(engine.preedit().unwrap().text(), "全問精解");
+
+    // Open conversion and resize to ["ぜんもん", "せいかい"]
+    engine.process_key(&press_key(Keysym::SPACE));
+    for _ in 0..4 {
+        engine.process_key(&press_key(Keysym::LEFT));
+    }
+    assert_eq!(engine.state().reading(), Some("ぜんもん"));
+    assert_eq!(engine.preedit().unwrap().text(), "全問正解");
+
+    // Commit all segments with Enter
+    let r = engine.process_key(&press_key(Keysym::RETURN));
+    assert_eq!(committed(&r).as_deref(), Some("全問正解"));
+
+    let learning = engine.learning.as_ref().unwrap();
+    assert_eq!(learning.lookup("ぜんもん")[0].0, "全問");
+    assert_eq!(learning.lookup("せいかい")[0].0, "正解");
+    assert_eq!(learning.lookup("ぜんもんせいかい")[0].0, "全問正解");
+
+    // Typing again with live conversion ON must show learned "全問正解" immediately
+    type_keys(&mut engine, "zenmonseikai");
+    assert_eq!(engine.preedit().unwrap().text(), "全問正解");
+}
+
+#[test]
+fn test_atok_partial_commits_learn_combined_phrase_unless_non_learnable() {
+    let mut engine = atok_engine();
+    engine.learning = Some(SharedLearningCache::new(LearningCache::new(
+        LearningConfig::default(),
+    )));
+    engine.dicts.system = Some(std::sync::Arc::new(dict_from_json(
+        r#"[
+            {"reading":"ぜんもん","candidates":[{"surface":"全問","score":1.0}]},
+            {"reading":"せいかい","candidates":[{"surface":"正解","score":1.0}]}
+        ]"#,
+    )));
+
+    // Learnable partial commit (Ctrl+N) followed by Enter records combined phrase
+    type_keys(&mut engine, "zenmonseikai");
+    engine.process_key(&press_key(Keysym::SPACE));
+    for _ in 0..4 {
+        engine.process_key(&press_key(Keysym::LEFT));
+    }
+    let r1 = engine.process_key(&press_ctrl(Keysym::KEY_N));
+    assert_eq!(committed(&r1).as_deref(), Some("全問"));
+    let r2 = engine.process_key(&press_key(Keysym::RETURN));
+    assert_eq!(committed(&r2).as_deref(), Some("正解"));
+    assert_eq!(
+        engine.learning.as_ref().unwrap().lookup("ぜんもんせいかい")[0].0,
+        "全問正解"
+    );
+
+    // Session containing a non-learnable F10 alphanumeric segment must NOT record combined phrase
+    let mut engine = atok_engine();
+    engine.learning = Some(SharedLearningCache::new(LearningCache::new(
+        LearningConfig::default(),
+    )));
+    type_keys(&mut engine, "aiue");
+    engine.process_key(&press_key(Keysym::SPACE));
+    engine.process_key(&press_key(Keysym::LEFT));
+    engine.process_key(&press_key(Keysym::LEFT));
+    // Transliterate "あい" -> "ai" (non-learnable)
+    engine.process_key(&press_key(Keysym::F10));
+    engine.process_key(&press_ctrl(Keysym::KEY_N));
+    engine.process_key(&press_key(Keysym::RETURN));
+    assert!(
+        engine
+            .learning
+            .as_ref()
+            .unwrap()
+            .lookup("あいうえ")
+            .is_empty(),
+        "combined phrase must not be recorded when a segment was non-learnable"
+    );
 }

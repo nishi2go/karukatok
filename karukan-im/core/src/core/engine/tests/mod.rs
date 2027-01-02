@@ -42,7 +42,7 @@ fn engine_with_learned(reading: &str, surface: &str) -> InputMethodEngine {
     engine.converters.kanji = None;
     let mut cache = LearningCache::new(LearningConfig::default());
     cache.record(reading, surface);
-    engine.learning = Some(cache);
+    engine.learning = Some(SharedLearningCache::new(cache));
     engine
 }
 
@@ -168,6 +168,7 @@ fn set_live_text(engine: &mut InputMethodEngine, converted: &str) {
     engine.chunks = vec![ComposingChunk {
         reading: engine.input_buf.reading(),
         converted: converted.to_string(),
+        from_learning: false,
     }];
     engine.live.shown = true;
 }

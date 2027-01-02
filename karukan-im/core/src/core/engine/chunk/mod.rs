@@ -37,7 +37,7 @@ impl InputMethodEngine {
         let text: Vec<char> = full_reading.chars().collect();
         let base_ctx = self.truncate_context_for_api();
 
-        let chunks = self.convert_chunks(&text, &base_ctx);
+        let chunks = self.convert_chunks(&text, &base_ctx, self.live.enabled);
         let combined: String = chunks.iter().map(|c| c.converted.as_str()).collect();
 
         self.chunks = chunks;
@@ -51,12 +51,17 @@ impl InputMethodEngine {
     /// preceding chunks as its left context. Live conversion and the
     /// explicit conversion's grid replay share it, so the two can never
     /// disagree about where the boundaries are.
-    fn convert_chunks(&mut self, chars: &[char], base_ctx: &str) -> Vec<ComposingChunk> {
+    fn convert_chunks(
+        &mut self,
+        chars: &[char],
+        base_ctx: &str,
+        use_learning: bool,
+    ) -> Vec<ComposingChunk> {
         let groups = self.split_chunks(chars);
         let mut chunks: Vec<ComposingChunk> = Vec::new();
         let mut combined = String::new();
         for reading in groups {
-            let new = self.convert_new_chunk(reading, base_ctx, &combined);
+            let new = self.convert_new_chunk(reading, base_ctx, &combined, use_learning);
             combined.push_str(&new.converted);
             chunks.push(new);
         }
@@ -110,13 +115,15 @@ impl InputMethodEngine {
     /// verbatim, and each chunk's lctx is `base_ctx` plus the converted text
     /// before it.
     pub(super) fn convert_on_chunk_grid(&mut self, chars: &[char], base_ctx: &str) -> String {
-        self.convert_chunks(chars, base_ctx)
+        self.convert_chunks(chars, base_ctx, false)
             .into_iter()
             .map(|c| c.converted)
             .collect()
     }
 
-    /// Build one converted chunk: a reading containing any Japanese goes to
+    /// Build one converted chunk: when `use_learning` is enabled (live
+    /// conversion), an exact learning cache hit takes precedence and keeps its
+    /// committed width. Otherwise, a reading containing any Japanese goes to
     /// the model with `base_ctx` + `combined` as its left context (absorbed
     /// marks included); a purely non-Japanese one passes through verbatim,
     /// so digit and symbol runs stay exact.
@@ -125,14 +132,33 @@ impl InputMethodEngine {
         reading: String,
         base_ctx: &str,
         combined: &str,
+        use_learning: bool,
     ) -> ComposingChunk {
+        if use_learning
+            && self.mode.current() != InputMode::Emoji
+            && let Some(surface) = self
+                .learning
+                .as_ref()
+                .and_then(|c| c.lookup(&reading).into_iter().next())
+                .map(|(surface, _)| surface)
+        {
+            return ComposingChunk {
+                reading,
+                converted: surface,
+                from_learning: true,
+            };
+        }
         let converted = if reading.chars().any(is_japanese) {
             let lctx = self.lctx_for(base_ctx, combined);
             self.convert_chunk(&reading, &lctx)
         } else {
             reading.clone()
         };
-        ComposingChunk { reading, converted }
+        ComposingChunk {
+            reading,
+            converted,
+            from_learning: false,
+        }
     }
 
     /// Configured maximum chunk length in chars, clamped to at least 1.

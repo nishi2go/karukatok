@@ -56,7 +56,9 @@ fn version_heads_the_rewriter_view() {
 #[test]
 fn committing_the_version_records_no_learning() {
     let mut engine = version_engine("ばーじょん");
-    engine.learning = Some(LearningCache::new(LearningConfig::default()));
+    engine.learning = Some(SharedLearningCache::new(LearningCache::new(
+        LearningConfig::default(),
+    )));
     let version = engine
         .lookup_rewriter_variants("ばーじょん")
         .into_iter()

@@ -842,7 +842,7 @@ impl InputMethodEngine {
         if self.mode.current() == InputMode::Emoji {
             return;
         }
-        if let Some(cache) = &mut self.learning {
+        if let Some(cache) = &self.learning {
             cache.record(reading, surface);
         }
     }
@@ -907,7 +907,7 @@ impl InputMethodEngine {
         };
         let removed = self
             .learning
-            .as_mut()
+            .as_ref()
             .is_some_and(|cache| cache.remove_suggestion(&reading, &surface));
         if !removed {
             return EngineResult::consumed();

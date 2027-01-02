@@ -105,7 +105,9 @@ fn committing_a_date_candidate_records_no_learning() {
     // priority, so Enter on a date candidate must record nothing.
     let settings = Settings::default();
     let mut engine = date_engine(settings.date.clone(), "きょう");
-    engine.learning = Some(LearningCache::new(LearningConfig::default()));
+    engine.learning = Some(SharedLearningCache::new(LearningCache::new(
+        LearningConfig::default(),
+    )));
     let date = engine
         .lookup_rewriter_variants("きょう")
         .into_iter()

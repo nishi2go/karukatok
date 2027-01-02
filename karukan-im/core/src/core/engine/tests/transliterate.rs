@@ -202,7 +202,9 @@ fn shared_surface_takes_the_pressed_forms_source() {
     // Direct input reads the same as kana and alphanumeric: the row F10
     // selects must still be the non-learnable alphanumeric one.
     let mut engine = InputMethodEngine::new();
-    engine.learning = Some(LearningCache::new(LearningConfig::default()));
+    engine.learning = Some(SharedLearningCache::new(LearningCache::new(
+        LearningConfig::default(),
+    )));
     engine.process_key(&press_shift('L'));
     type_keys(&mut engine, "inux");
     engine.process_key(&press_key(Keysym::F10));

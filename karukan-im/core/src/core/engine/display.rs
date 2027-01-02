@@ -21,10 +21,19 @@ impl InputMethodEngine {
         if !self.live.shown {
             return String::new();
         }
-        // Model output, so it settles here: the prompt is NFKC-normalized
-        // and the answer comes back half-width whatever was typed.
-        let converted: String = self.chunks.iter().map(|c| c.converted.as_str()).collect();
-        self.settle_text(&converted)
+        // Model output settles here because the prompt is NFKC-normalized
+        // and answers come back half-width; exact learning hits keep the
+        // width the user committed.
+        self.chunks
+            .iter()
+            .map(|c| {
+                if c.from_learning {
+                    c.converted.clone()
+                } else {
+                    self.settle_text(&c.converted)
+                }
+            })
+            .collect()
     }
 
     /// Build a preedit for composing state.

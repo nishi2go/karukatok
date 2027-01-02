@@ -37,7 +37,9 @@ fn the_setting_is_offered_second() {
 #[test]
 fn choosing_it_flips_the_setting_and_inputs_nothing() {
     let mut engine = InputMethodEngine::new();
-    engine.learning = Some(LearningCache::new(LearningConfig::default()));
+    engine.learning = Some(SharedLearningCache::new(LearningCache::new(
+        LearningConfig::default(),
+    )));
     assert!(!engine.config.verbose);
 
     convert(&mut engine, "debaggumo-do");

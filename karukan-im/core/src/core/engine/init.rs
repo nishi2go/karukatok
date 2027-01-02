@@ -19,6 +19,9 @@ use super::*;
 static USER_DICT_CACHE: std::sync::OnceLock<Option<std::sync::Arc<Dictionary>>> =
     std::sync::OnceLock::new();
 
+/// Process-global shared learning cache across all input contexts.
+static LEARNING_CACHE: std::sync::OnceLock<SharedLearningCache> = std::sync::OnceLock::new();
+
 /// Converters produced by the background model-loading thread, handed to the
 /// engine through the `model_loading` channel.
 pub(super) struct LoadedConverters {
@@ -222,31 +225,35 @@ impl InputMethodEngine {
             return;
         }
 
-        let cache = match Settings::learning_file() {
-            Some(path) if path.exists() => match LearningCache::load(&path, config) {
-                Ok(cache) => {
-                    debug!(
-                        "Learning cache loaded from {:?} ({} entries)",
-                        path,
-                        cache.entry_count()
-                    );
-                    cache
-                }
-                Err(e) => {
-                    debug!("Failed to load learning cache from {:?}: {}", path, e);
+        let shared = LEARNING_CACHE.get_or_init(|| {
+            let cache = match Settings::learning_file() {
+                Some(path) if path.exists() => match LearningCache::load(&path, config) {
+                    Ok(cache) => {
+                        debug!(
+                            "Learning cache loaded from {:?} ({} entries)",
+                            path,
+                            cache.entry_count()
+                        );
+                        cache
+                    }
+                    Err(e) => {
+                        debug!("Failed to load learning cache from {:?}: {}", path, e);
+                        LearningCache::new(config)
+                    }
+                },
+                Some(path) => {
+                    debug!("Learning cache not found at {:?}, starting empty", path);
                     LearningCache::new(config)
                 }
-            },
-            Some(path) => {
-                debug!("Learning cache not found at {:?}, starting empty", path);
-                LearningCache::new(config)
-            }
-            None => {
-                debug!("Could not determine learning cache path");
-                LearningCache::new(config)
-            }
-        };
-        self.learning = Some(cache);
+                None => {
+                    debug!("Could not determine learning cache path");
+                    LearningCache::new(config)
+                }
+            };
+            SharedLearningCache::new(cache)
+        });
+        shared.set_config(config);
+        self.learning = Some(shared.clone());
     }
 
     /// Initialize user dictionaries by scanning the user dictionary directory.

@@ -38,6 +38,10 @@ pub(in crate::core) struct SegmentedConversion {
     pub candidate_list_open: bool,
     /// Whether this conversion consults the learning cache.
     pub learning: LearningLookup,
+    /// Accumulated `(reading, surface)` of partially committed learnable
+    /// segments in this uninterrupted conversion session (`None` once a
+    /// non-learnable segment was committed).
+    pub committed_prefix: Option<(String, String)>,
 }
 
 impl InputMethodEngine {
@@ -76,6 +80,7 @@ impl InputMethodEngine {
             focus: 0,
             candidate_list_open: false,
             learning,
+            committed_prefix: Some((String::new(), String::new())),
         });
         if self.live.enabled {
             let list = self.ensure_focused_segment_candidates();
@@ -610,6 +615,18 @@ impl InputMethodEngine {
             committed_text.push_str(&seg.text);
             committed_reading_chars += seg.reading.chars().count();
         }
+        if let Some((prefix_reading, prefix_text)) = &mut sc.committed_prefix {
+            if drained.iter().all(|s| s.learning_reading.is_some()) {
+                for seg in &drained {
+                    if let Some(learn_reading) = &seg.learning_reading {
+                        prefix_reading.push_str(learn_reading);
+                        prefix_text.push_str(&seg.text);
+                    }
+                }
+            } else {
+                sc.committed_prefix = None;
+            }
+        }
         for seg in &drained {
             if let Some(learn_reading) = &seg.learning_reading {
                 self.record_learning(learn_reading, &seg.text);
@@ -638,8 +655,10 @@ impl InputMethodEngine {
         result
     }
 
-    /// Record learning for all segments, return concatenated text, and end the
-    /// composition (shared by Enter and focus-out `commit()`).
+    /// Record learning for all segments (and the combined utterance when
+    /// multiple learnable segments were committed in one session), return
+    /// concatenated text, and end the composition (shared by Enter and
+    /// focus-out `commit()`).
     pub(super) fn commit_atok_segments_text(&mut self) -> String {
         let Some(sc) = self.segments.take() else {
             return String::new();
@@ -649,6 +668,23 @@ impl InputMethodEngine {
             text.push_str(&seg.text);
             if let Some(learn_reading) = &seg.learning_reading {
                 self.record_learning(learn_reading, &seg.text);
+            }
+        }
+        if sc.segments.iter().all(|s| s.learning_reading.is_some())
+            && let Some((mut full_reading, mut full_text)) = sc.committed_prefix
+        {
+            let had_prefix = !full_reading.is_empty();
+            for seg in &sc.segments {
+                if let Some(learn_reading) = &seg.learning_reading {
+                    full_reading.push_str(learn_reading);
+                    full_text.push_str(&seg.text);
+                }
+            }
+            if (had_prefix || sc.segments.len() > 1)
+                && !full_reading.is_empty()
+                && !full_text.is_empty()
+            {
+                self.record_learning(&full_reading, &full_text);
             }
         }
         self.end_composition();
@@ -802,7 +838,7 @@ impl InputMethodEngine {
         };
         let removed = self
             .learning
-            .as_mut()
+            .as_ref()
             .is_some_and(|cache| cache.remove_suggestion(&reading, &surface));
         if !removed {
             return EngineResult::consumed();
